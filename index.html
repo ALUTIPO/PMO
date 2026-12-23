@@ -953,6 +953,108 @@ table { min-width: 560px; }
 .cg-root .cg-links .cg-lk:hover path.cg-hd{fill:var(--cg-accent)}
 .cg-root .cg-links .cg-lk.cg-crit path.cg-hd{fill:var(--cg-late)}
 .cg-root .cg-mobile-add{right:20px;bottom:84px}
+/* V3.48.1 — Carta Gantt en celular: cabecera compacta y gráfico táctil (cg-movil / cg-land los pone el módulo) */
+.cg-root #cg-btnMas,.cg-root #cg-btnGrid{display:none}
+.cg-root:not(.cg-movil) #cg-head{flex-wrap:wrap}
+.cg-root:not(.cg-movil) #cg-head .btn,.cg-root:not(.cg-movil) #cg-btnAus{white-space:nowrap}
+.cg-root:not(.cg-movil) #cg-projSel{flex:100 1 130px;min-width:0;width:0}
+@media (max-width:1180px){
+.cg-root:not(.cg-movil) #cg-head{gap:6px}
+.cg-root:not(.cg-movil) #cg-head .btn{padding-left:8px;padding-right:8px}
+}
+@media (max-width:1340px){
+.cg-root #cg-head .cg-status span{display:none}
+}
+.cg-root .cg-punto{width:9px;height:9px;border-radius:50%;flex:none;background:var(--cg-muted)}
+.cg-root .cg-punto.cg-late{background:var(--cg-late)}
+.cg-root .cg-punto.cg-due{background:#e8a100}
+.cg-root .cg-punto.cg-block{background:var(--cg-block)}
+.cg-root .cg-punto.cg-aus{background:var(--cg-aus)}
+.cg-root.cg-movil #cg-head{flex-wrap:nowrap;gap:6px;padding:4px 8px;min-width:0}
+.cg-root.cg-movil #cg-projSel{flex:1 1 0;min-width:0;max-width:none;width:0;font-size:16px;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-root.cg-movil .cg-status{flex:none;padding:2px 7px;font-size:11px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+.cg-root.cg-movil .cg-status span,.cg-root.cg-movil #cg-head .cg-grow,.cg-root.cg-movil #cg-btnAus,.cg-root.cg-movil #cg-btnTema,.cg-root.cg-movil #cg-btnImportar,.cg-root.cg-movil #cg-btnExport,.cg-root.cg-movil #cg-btnView,.cg-root.cg-movil #cg-btnFull{display:none}
+.cg-root.cg-movil #cg-btnMas{display:inline-flex;flex:none;min-width:44px;min-height:44px;font-size:22px}
+.cg-root.cg-movil.cg-pantalla #cg-btnFull{display:inline-block;flex:none;min-height:36px}
+.cg-root.cg-movil #cg-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 10px;gap:16px;min-width:0}
+.cg-root.cg-movil #cg-tabs::-webkit-scrollbar{display:none}
+.cg-root.cg-movil #cg-tabs button{flex:none;min-height:36px;padding-top:4px;padding-bottom:3px}
+.cg-root.cg-movil #cg-ausBar{padding:2px 4px 2px 10px;align-items:center;font-size:12px;cursor:pointer;max-height:30%}
+.cg-root.cg-movil #cg-ausBar:not(.cg-abierto) p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-root.cg-movil #cg-ausBar:not(.cg-abierto) .cg-ab-name{display:inline;min-height:0;pointer-events:none}
+.cg-root.cg-movil #cg-ausBar .cg-ibtn{min-height:32px}
+.cg-root.cg-movil .cg-notice{padding:2px 10px;font-size:11px}
+.cg-root.cg-movil #cg-v-gantt{min-width:0}
+.cg-root.cg-movil #cg-toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 8px;gap:6px;flex:none}
+.cg-root.cg-movil #cg-toolbar::-webkit-scrollbar{display:none}
+.cg-root.cg-movil #cg-toolbar>*{flex:none}
+.cg-root.cg-movil #cg-toolbar .cg-tsep,.cg-root.cg-movil #cg-toolbar .cg-grow{display:none}
+.cg-root.cg-movil #cg-btnGrid{display:inline-flex;order:-3;min-width:44px;min-height:36px;font-size:19px;border:1px solid var(--cg-line2)}
+.cg-root.cg-movil #cg-btnGrid[aria-pressed=true]{background:var(--cg-sel);color:var(--cg-accent)}
+.cg-root.cg-movil .cg-zoom{order:-2}
+.cg-root.cg-movil .cg-zoom input{width:70px}
+.cg-root.cg-movil .cg-zoom span{width:62px;font-size:12px}
+.cg-root.cg-movil #cg-btnToday{order:-1}
+.cg-root.cg-movil #cg-search{width:140px}
+.cg-root.cg-movil #cg-gantt{min-width:0}
+.cg-root.cg-movil #cg-gl{border-right:2px solid var(--cg-line2)}
+.cg-root.cg-movil .cg-colrz{display:none}
+.cg-root.cg-movil #cg-glBody{overflow-x:hidden}
+.cg-root.cg-movil .cg-gc{gap:4px;padding:0 4px;border-right:0}
+.cg-root.cg-movil .cg-gr{font-size:12px}
+.cg-root.cg-movil .cg-gr .cg-nm{flex:1;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cg-root.cg-movil .cg-indent{margin-right:-4px}
+.cg-root.cg-movil #cg-grScroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:auto}
+.cg-root.cg-movil #cg-canvas{touch-action:pan-x pan-y}
+.cg-root.cg-movil .cg-dot,.cg-root.cg-movil .cg-ph{display:none}
+.cg-root.cg-movil .cg-rz{width:14px}
+.cg-root.cg-movil .cg-rz.cg-l{left:-9px}
+.cg-root.cg-movil .cg-rz.cg-r{right:-9px}
+.cg-root.cg-movil #cg-drawer{width:100%}
+.cg-root.cg-land #cg-main{display:grid;grid-template-columns:minmax(0,45%) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"cab pes" "aus aus" "nota nota" "cuerpo cuerpo"}
+.cg-root.cg-land #cg-head{grid-area:cab;border-bottom:1px solid var(--cg-line);padding-top:0;padding-bottom:0}
+.cg-root.cg-land #cg-tabs{grid-area:pes;align-items:flex-end}
+.cg-root.cg-land #cg-ausBar{grid-area:aus}
+.cg-root.cg-land #cg-notice{grid-area:nota}
+.cg-root.cg-land #cg-v-gantt,.cg-root.cg-land #cg-v-other,.cg-root.cg-land #cg-empty{grid-area:cuerpo;min-height:0}
+.cg-root.cg-land .cg-gt,.cg-root.cg-land .cg-ch-total{display:none}
+.cg-root.cg-land #cg-chead{height:44px}
+/* Barra lateral y superior del PMO: solo mientras la Carta Gantt está abierta (body.cg-activa) */
+@media (max-width:1099.98px){
+body.cg-activa #app,body.cg-activa .main{height:100vh;height:100dvh}
+body.cg-activa .content{padding:6px}
+body.cg-activa .topbar{padding:3px 10px;gap:8px;flex-wrap:nowrap;min-height:40px}
+body.cg-activa .topbar-left{gap:8px;flex:1;min-width:0}
+body.cg-activa .topbar-left>div{min-width:0}
+body.cg-activa .topbar-title{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.cg-activa .topbar-crumb,body.cg-activa .topbar .tag-role,body.cg-activa #conectadosBadge,body.cg-activa #panelConectados{display:none}
+body.cg-activa .topbar-right{flex-wrap:nowrap;gap:8px}
+body.cg-activa #syncIndicator{display:flex;align-items:center}
+body.cg-activa #syncIndicator .badge{font-size:0;padding:0;gap:0;background:none}
+body.cg-activa #syncIndicator .dot{width:10px;height:10px}
+body.cg-activa #syncIndicator .b-gris .dot{background:var(--muted)}
+body.cg-activa .topbar-right>.btn{font-size:0;padding:4px 10px;min-height:32px}
+body.cg-activa .topbar-right>.btn::before{content:"⟳";font-size:17px}
+}
+@media (min-width:861px) and (max-width:1099.98px){
+body.cg-activa .sidebar{width:52px;height:100vh;height:100dvh;overflow-x:hidden;scrollbar-width:none}
+body.cg-activa .sidebar>div{display:none}
+body.cg-activa .sidebar .nav{padding:6px}
+body.cg-activa .sidebar .nav-item{position:relative;justify-content:center;gap:0;padding:10px 0}
+body.cg-activa .sidebar .nav-item>span:not(.req-nav-badge){display:none}
+body.cg-activa .sidebar .nav-item svg{width:19px;height:19px}
+body.cg-activa .sidebar .req-nav-badge{position:absolute;top:0;right:0;margin:0}
+body.cg-activa .sidebar .nav-group-btn{justify-content:center;padding:4px 0;margin-top:4px;border-top:1px solid rgba(255,255,255,.12)}
+body.cg-activa .sidebar .nav-group-btn>span:first-child{display:none}
+}
+/* Pantalla completa de la Carta Gantt */
+body.cg-full .sidebar,body.cg-full .sidebar-overlay,body.cg-full .topbar,body.cg-full .wms-fab{display:none}
+body.cg-full .topbar:has(#syncIndicator .b-rojo){display:flex}
+body.cg-full .content{padding:0;overflow:hidden}
+body.cg-full .cg-root{border:0;border-radius:0}
+@media (max-width:759px),(pointer:coarse) and (max-height:500px){
+body.cg-activa .wms-fab{display:none}
+}
 </style>
 </head>
 <body>
@@ -968,7 +1070,7 @@ table { min-width: 560px; }
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.48.0";
+const APP_VERSION = "3.48.1";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -15699,7 +15801,7 @@ const avancesDesc = () => [...data.avances.values()].sort((a,b) => b.fecha - a.f
 /* estado de la interfaz (preferencias en este navegador) */
 const PREF_KEY = 'cgUI';
 const ui = {view:'', proj:'', zoom:1, colW:{}, hidden:[], leftW:814, collapsed:new Set(),
-  opts:{today:true, offdays:true, avatars:true, label:'right', critical:false, auto:true},
+  opts:{today:true, offdays:true, avatars:true, label:'right', critical:false, auto:true, lista:false, gridV:true, gridH:false},
   filter:{persons:new Set(), estado:'', aviso:false}, search:'', sel:new Set(), cur:null};
 try {
   const p = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
@@ -15739,8 +15841,14 @@ const COLDEF = [
   {k:'aviso', l:'Aviso', w:132},
   {k:'menu', l:'', w:30, fixed:true}
 ];
-const colW = c => ui.colW[c.k] || c.w;
-const cols = () => COLDEF.filter(c => c.fixed || !ui.hidden.includes(c.k));
+/* celular: una sola columna «Nombre», que se oculta con ◧ (preferencia distinta en vertical y horizontal) */
+const esMovil = () => !!$('app')?.classList.contains('cg-movil');
+const claveGrid = () => $('app')?.classList.contains('cg-land') ? 'gridH' : 'gridV';
+const gridVisible = () => !!ui.opts[claveGrid()];
+let anchoNombre = 150;
+function toggleGrid(){ ui.opts[claveGrid()] = !gridVisible(); G.savePrefs(); paint(); }
+const colW = c => esMovil() && c.k === 'nombre' ? anchoNombre : ui.colW[c.k] || c.w;
+const cols = () => esMovil() ? [COLDEF[1]] : COLDEF.filter(c => c.fixed || !ui.hidden.includes(c.k));
 const EDITABLE = ['nombre','inicio','fin','dur','est','avance'];
 
 let rows = [];          // nodos visibles (+ fila de agregar)
@@ -15977,9 +16085,13 @@ function paint(){
   rows = visibleRows(p);
   rows.forEach((r,i) => r.i = i);
   critical = ui.opts.critical ? G.criticalSet(p) : new Set();
-  const total = cols().reduce((s,c) => s + colW(c), 0);
   const full = el.gl.parentElement.clientWidth;
-  el.gl.style.width = Math.min(ui.leftW, ui.leftSet ? full - 160 : Math.max(340, Math.round(full * .59))) + 'px';
+  const movil = esMovil(), conGrid = !movil || gridVisible();
+  if (movil) anchoNombre = Math.round(full * .38);
+  const total = cols().reduce((s,c) => s + colW(c), 0);
+  el.gl.hidden = !conGrid; el.gsplit.hidden = movil;
+  el.gl.style.width = (movil ? anchoNombre : Math.min(ui.leftW, ui.leftSet ? full - 160 : Math.max(340, Math.round(full * .59)))) + 'px';
+  $('btnGrid').setAttribute('aria-pressed', conGrid);
   el.glRows.style.width = total + 'px';
   el.glRows.style.height = rows.length * rowH() + 40 + 'px';
 
@@ -16001,6 +16113,7 @@ function paint(){
   paintRows(true);
   if (lastKey !== key && el.grScroll.clientWidth){ lastKey = key; goToday(true); }
   else if (oldA !== a) el.grScroll.scrollLeft = oldSL + (oldA - a) * W;
+  el.glBody.scrollTop = el.grScroll.scrollTop;     // al volver a mostrar la columna queda alineada
 }
 const X = n => (n - range.a) * ppd();
 function goToday(initial){
@@ -16082,11 +16195,16 @@ function cellContent(n, k){
   const t = n.t, f = n.flags;
   switch (k){
     case 'wbs': return [h('span',{class:'cg-handle', title:'Arrastrar para mover', 'aria-hidden':'true'}, '⋮⋮'), h('span',{class:'cg-wbs'}, n.wbs)];
-    case 'nombre': return [
-      h('span',{class:'cg-indent', style:`width:${n.depth*18}px`}),
+    case 'nombre': {
+      const movil = esMovil();
+      const punto = movil && (chip(f) || (f.aus ? ['aus','Asignado ausente'] : null));
+      return [
+      h('span',{class:'cg-indent', style:`width:${n.depth * (movil ? 9 : 18)}px`}),
       n.kids.length ? h('button',{class:'cg-tg', tabindex:-1, 'data-tg':n.id, 'aria-label':ui.collapsed.has(n.id) ? 'Expandir' : 'Colapsar', 'aria-expanded':String(!ui.collapsed.has(n.id))}, ui.collapsed.has(n.id) ? '+' : '−') : h('span',{class:'cg-tg-sp'}),
       t.tipo === 'hito' ? h('span',{class:'cg-dia', 'aria-label':'Hito'}, '◆') : null,
-      h('span',{class:'cg-nm', title:t.nombre}, t.nombre || 'Sin nombre')];
+      h('span',{class:'cg-nm', title:t.nombre}, t.nombre || 'Sin nombre'),
+      punto ? h('i',{class:'cg-punto cg-' + punto[0], title:punto[1], role:'img', 'aria-label':punto[1]}) : null];
+    }
     case 'asig': return n.isGroup ? '' : t.asignados.length === 1 ? [G.avatar(t.asignados[0]), h('span',{class:'cg-nm cg-sm'}, G.nombreP(t.asignados[0]).split(' ')[0])] : t.asignados.length ? G.avatars(t.asignados, 3) : h('span',{class:'cg-ghost'}, '+ asignar');
     case 'inicio': return G.fshort(n.ini);
     case 'fin': return G.fshort(n.fin);
@@ -16105,8 +16223,9 @@ function paintGridRows(i0, i1){
   for (let i = i0; i < i1; i++){
     const r = rows[i];
     if (r.add){
-      out.push(h('div',{class:'cg-gr cg-add', style:`top:${i*H}px;height:${H}px`, role:'row'}, h('div',{class:'cg-gc', style:`width:${colW(COLDEF[0])}px`}),
-        h('div',{class:'cg-gc cg-c-add' + (ui.cur?.id === '+' ? ' cg-cur' : ''), 'data-add':'1', style:`width:${colW(COLDEF[1])+120}px`}, h('button',{class:'cg-linkbtn', tabindex:-1}, '+ Agregar tarea'))));
+      const movil = esMovil();
+      out.push(h('div',{class:'cg-gr cg-add', style:`top:${i*H}px;height:${H}px`, role:'row'}, movil ? null : h('div',{class:'cg-gc', style:`width:${colW(COLDEF[0])}px`}),
+        h('div',{class:'cg-gc cg-c-add' + (ui.cur?.id === '+' ? ' cg-cur' : ''), 'data-add':'1', style:`width:${colW(COLDEF[1]) + (movil ? 0 : 120)}px`}, h('button',{class:'cg-linkbtn', tabindex:-1}, movil ? '+ Tarea' : '+ Agregar tarea'))));
       continue;
     }
     const n = r.n, t = n.t;
@@ -16288,7 +16407,8 @@ function onBarDown(e){
   const puede = mode === 'prog' ? cgPuedeActualizar(n.t) : cgPuedeEditar();
   const move = ev => {
     if (!puede) return;
-    if (Math.abs(ev.clientX - x0) > 3 || Math.abs(ev.clientY - y0) > 3) moved = true;
+    const holgura = ev.pointerType === 'touch' ? 8 : 3;       // el dedo tiembla más que el mouse
+    if (Math.abs(ev.clientX - x0) > holgura || Math.abs(ev.clientY - y0) > holgura) moved = true;
     if (!moved) return;
     const [px, py] = pos(ev);
     delta = Math.round((ev.clientX - x0) / W);
@@ -16330,7 +16450,9 @@ function onBarDown(e){
         const doble = ultimoToque.id === n.id && ev.timeStamp - ultimoToque.t < 450;
         ultimoToque = {id:n.id, t:ev.timeStamp};
         select(n.id, ev, 'nombre'); scrollToRow(n.id); el.glBody.focus({preventScroll:true});
-        if (doble) G.openPanel(n.id);
+        /* en celular basta un toque; se espera al click sintético para que no caiga sobre el panel */
+        if (esMovil()) setTimeout(() => { if (montadoAun()) G.openPanel(n.id); }, 60);
+        else if (doble) G.openPanel(n.id);
       }
       else if (mode === 'link'){ if (target && G.canWrite()) link(n.id, target.id, target.tipo); }
       else if (mode === 'prog'){
@@ -16381,6 +16503,7 @@ function onGridClick(e){
   if (menu){ if (!ui.sel.has(id)) select(id, null, 'nombre'); rowMenu(id, $('glRows').querySelector(`[data-menu="${CSS.escape(id)}"]`)); return; }
   const cell = e.target.closest('[data-col]');
   const col = cell?.dataset.col === 'wbs' ? 'wbs' : cell?.dataset.col || 'nombre';
+  if (esMovil() && ui.sel.has(id) && ui.sel.size === 1) return G.openPanel(id);   // segundo toque: abre
   select(id, e, col);
   revealBar(id);
   if (col === 'asig' && cgPuedeEditar() && !node(id).isGroup && !e.shiftKey && !e.ctrlKey && !e.metaKey) assign(id);
@@ -16402,7 +16525,7 @@ function fitZoom(){
   return z < 0 ? 3 : z;
 }
 function onGridDbl(e){
-  if (editing) return;
+  if (editing || esMovil()) return;
   const row = e.target.closest('[data-row]');
   if (!row || e.target.closest('[data-tg],[data-menu]')) return;
   const col = e.target.closest('[data-col]')?.dataset.col;
@@ -16644,7 +16767,8 @@ function reparent(n, t, pos){
   G.commit('mover fila', changes);
 }
 
-G.gantt = {isEditing:() => !!editing, mount, paint, goToday:() => goToday(false), expandAll, resetScroll:() => { lastKey = ''; }, isBusy:() => dragging, fitZoom, finishEdit:() => finishEdit(true), popoverFor};
+const montadoAun = () => !!$('app')?.isConnected;
+G.gantt = {toggleGrid, isEditing:() => !!editing, mount, paint, goToday:() => goToday(false), expandAll, resetScroll:() => { lastKey = ''; }, isBusy:() => dragging, fitZoom, finishEdit:() => finishEdit(true), popoverFor};
 Object.assign(G, {addTask, indent, outdent, removeNodes, duplicate, convert, applyDates, setStart, link, setPred, newTaskDoc, patchTask:patch});
 })();
 /* panel.js — actualización de avance (tarjeta rápida y popover), selector de personas y panel de tarea */
@@ -17577,6 +17701,10 @@ Object.assign(G, {parseGan, importDialog, exportMenu});
 const {h, $, iso} = G;
 const ui = G.ui;
 const narrow = () => matchMedia('(max-width:759px)').matches;
+/* celular en vertical u horizontal */
+const esCelular = () => matchMedia('(max-width:759px), (pointer:coarse) and (max-height:500px)').matches;
+const FULL_KEY = 'cgFull';
+let full = false, fsPropio = false;
 const VIEWS = [['gantt','Gantt'], ['actualizar','Actualizar'], ['tablero','Tablero'], ['lista','Lista'], ['carga','Carga de trabajo'], ['historial','Historial']];
 const TEMA_KEY = 'cgTema', CERRADO_KEY = 'cgAusCerrado';
 const leer = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -17781,10 +17909,11 @@ function paint(){
   const m = G.model();
   for (const id of ui.sel) if (!m.nodes.has(id)) ui.sel.delete(id);
   if (ui.cur && ui.cur.id !== '+' && !m.nodes.has(ui.cur.id)) ui.cur = null;
+  modo();
   paintHeader(m);
   const p = m.pmap.get(ui.proj);
   const empty = !p || (G.ready() && !G.data.tareas.size && ['gantt','tablero','lista'].includes(ui.view));
-  const gantt = ui.view === 'gantt' && !narrow() && !empty;
+  const gantt = ui.view === 'gantt' && !(esCelular() && ui.opts.lista) && !empty;
   $('empty').hidden = !empty;
   $('v-gantt').hidden = !gantt;
   $('v-other').hidden = gantt || empty;
@@ -17854,7 +17983,8 @@ function filterMenu(anchor){
 }
 function viewMenu(anchor){
   const o = ui.opts, box = (k, label) => ({label, keep:true, checked:o[k], action:() => { o[k] = !o[k]; G.savePrefs(); renderNow(); }});
-  menu(anchor, [box('today','Marcador de hoy'), box('offdays','Días no laborales'), box('avatars','Avatares en el gráfico'), box('critical','Ruta crítica'), box('auto','Programación automática'),
+  menu(anchor, [...(esCelular() ? [{label:'Ver como lista', checked:!!o.lista, action:() => { o.lista = !o.lista; G.savePrefs(); go('gantt'); }}, {sep:true}] : []),
+    box('today','Marcador de hoy'), box('offdays','Días no laborales'), box('avatars','Avatares en el gráfico'), box('critical','Ruta crítica'), box('auto','Programación automática'),
     {sep:true}, {title:'Etiqueta de la barra'},
     ...[['right','A la derecha'],['inside','Dentro'],['none','No mostrar']].map(([v,l]) => ({label:l, radio:true, group:'l', keep:true, checked:o.label === v, action:() => { o.label = v; G.savePrefs(); renderNow(); }}))]);
 }
@@ -17862,6 +17992,18 @@ function accionesMenu(anchor){
   const n = planDe(ui.proj).length;
   menu(anchor, [{label:'Importar .gan…', action:() => G.importDialog()},
     n && !G.data.tareas.size ? {label:`Importar desde Planificación actual (${n})`, action:importarPlanificacion} : null].filter(Boolean));
+}
+
+/* en celular los botones de la cabecera se agrupan en «⋯» */
+function masMenu(anchor){
+  menu(anchor, [
+    {label:leer(TEMA_KEY) === 'oscuro' ? '☀ Claro' : '☾ Oscuro', action:() => $('btnTema').click()},
+    cgPuedeEditar() && {label:'Importar…', action:() => accionesMenu(anchor)},
+    {label:'Exportar…', action:() => G.exportMenu(anchor)},
+    {label:'Vista…', action:() => viewMenu(anchor)},
+    {label:'Gestionar ausencias', action:() => goTo('personal')},
+    {label:full ? '✕ Salir de pantalla completa' : '⛶ Pantalla completa', action:() => ponerFull(!full, true)}
+  ].filter(Boolean));
 }
 
 /* ---------- teclado ---------- */
@@ -17872,6 +18014,7 @@ function onKeydown(e){
     if (pop){ e.preventDefault(); closeMenu(); }
     else if (modal){ e.preventDefault(); closeModal(); }
     else if (G.panelOpen()){ e.preventDefault(); G.closePanel(); }
+    else if (full && !e.defaultPrevented){ e.preventDefault(); ponerFull(false, true); }
     return;
   }
   if (e.key === 'Tab' && layer){
@@ -17918,12 +18061,15 @@ function construir(){
         btn('btnTema', '☾ Oscuro'),
         btn('btnImportar', 'Importar ▾', {class:'btn btn-sm cg-edit', 'aria-haspopup':'menu'}),
         btn('btnExport', 'Exportar ▾', {'aria-haspopup':'menu'}),
-        btn('btnView', 'Vista ▾', {'aria-haspopup':'menu'})),
+        btn('btnView', 'Vista ▾', {'aria-haspopup':'menu'}),
+        btn('btnFull', '⛶ Pantalla completa', {'aria-pressed':'false'}),
+        h('button',{id:'cg-btnMas', type:'button', class:'cg-ibtn', 'aria-label':'Más opciones', title:'Más opciones', 'aria-haspopup':'menu'}, '⋯')),
       h('nav',{id:'cg-tabs', 'aria-label':'Secciones'}, VIEWS.map(([v,l]) => h('button',{type:'button', 'data-view':v, onclick:() => go(v)}, l, v === 'actualizar' ? h('span',{class:'cg-count', hidden:true}) : null))),
       h('div',{id:'cg-ausBar', role:'region', 'aria-label':'Avisos de ausencias', hidden:true}),
       h('p',{id:'cg-notice', class:'cg-notice', hidden:true}),
       h('section',{id:'cg-v-gantt', 'aria-label':'Carta Gantt', hidden:true},
         h('div',{id:'cg-toolbar', role:'toolbar', 'aria-label':'Herramientas de la carta'},
+          h('button',{id:'cg-btnGrid', type:'button', class:'cg-ibtn', 'aria-label':'Mostrar u ocultar nombres', title:'Mostrar u ocultar nombres'}, '◧'),
           btn('btnTask', '+ Tarea', {class:'btn btn-sm btn-primary cg-edit'}), btn('btnGroup', '+ Grupo', {class:'btn btn-sm cg-edit'}), btn('btnMile', '+ Hito', {class:'btn btn-sm cg-edit'}),
           h('span',{class:'cg-tsep cg-edit'}),
           ib('btnOutdent', 'Desindentar', '⇤'), ib('btnIndent', 'Indentar', '⇥'),
@@ -17951,6 +18097,10 @@ function enlazar(){
   $('btnImportar').addEventListener('click', e => accionesMenu(e.currentTarget));
   $('btnExport').addEventListener('click', e => G.exportMenu(e.currentTarget));
   $('btnView').addEventListener('click', e => viewMenu(e.currentTarget));
+  $('btnFull').addEventListener('click', () => ponerFull(!full, true));
+  $('btnMas').addEventListener('click', e => masMenu(e.currentTarget));
+  $('btnGrid').addEventListener('click', G.gantt.toggleGrid);
+  $('ausBar').addEventListener('click', e => { if (root.classList.contains('cg-movil') && !e.target.closest('.cg-ibtn,.cg-ab-name')) $('ausBar').classList.toggle('cg-abierto'); });
   $('btnFilter').addEventListener('click', e => filterMenu(e.currentTarget));
   const after = () => ui.cur?.id !== '+' ? ui.cur?.id : null;
   $('btnTask').addEventListener('click', () => G.addTask('tarea', after(), 'after'));
@@ -17968,7 +18118,41 @@ function enlazar(){
 }
 function ajustarAlto(){
   if (!root?.isConnected) return;
-  root.style.height = Math.max(440, innerHeight - root.getBoundingClientRect().top - 12) + 'px';
+  const margen = full ? 0 : innerWidth < 1100 ? 6 : 12;
+  root.style.height = Math.max(narrow() || esCelular() ? 260 : 440, innerHeight - root.getBoundingClientRect().top - margen) + 'px';
+}
+function modo(){
+  const m = esCelular();
+  root.classList.toggle('cg-movil', m);
+  root.classList.toggle('cg-land', m && matchMedia('(orientation:landscape)').matches);
+}
+/* pantalla completa: la clase CSS manda; la Fullscreen API se suma cuando hay un clic y el navegador la permite */
+function ponerFull(si, porUsuario){
+  full = si;
+  document.body.classList.toggle('cg-full', si);
+  root.classList.toggle('cg-pantalla', si);
+  $('btnFull').textContent = si ? '✕ Salir' : '⛶ Pantalla completa';
+  $('btnFull').setAttribute('aria-pressed', si);
+  if (porUsuario){
+    guardarLocal(FULL_KEY, si ? '1' : '0');
+    const de = document.documentElement;
+    if (si && de.requestFullscreen && !document.fullscreenElement){
+      try { de.requestFullscreen().then(() => { fsPropio = true; if (!full) salirApiFull(); }).catch(() => {}); } catch (e) {}
+    } else if (!si) salirApiFull();
+  }
+  closeMenu(); ajustarAlto(); renderNow();
+}
+function salirApiFull(){
+  if (!fsPropio) return;
+  fsPropio = false;
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+}
+/* el riel de íconos no muestra texto: el nombre va como tooltip */
+function rielTitulos(){
+  for (const b of document.querySelectorAll('.sidebar .nav-item, .sidebar .nav-group-btn')){
+    const t = (b.querySelector('span:not(.nav-chev):not(.req-nav-badge)')?.textContent || '').replace('●','').trim();
+    if (t){ b.title = t; b.setAttribute('aria-label', t); }
+  }
 }
 /* quien solo actualiza: ver en qué proyectos tiene tareas (lectura puntual) */
 const misPorProyecto = new Map();
@@ -17992,6 +18176,8 @@ function montar(host){
   G.syncDB();
   const primera = !montado;
   montado = true; area = areaActiva; lastSig = '';
+  document.body.classList.add('cg-activa');
+  modo(); rielTitulos();
   const disponibles = proyectosDelArea().map(p => p.id);
   if (!disponibles.includes(ui.proj)) ui.proj = disponibles.includes(DB.proyectoActivo) ? DB.proyectoActivo : disponibles[0] || '';
   if (!ui.view) ui.view = !cgPuedeEditar() || narrow() ? 'actualizar' : 'gantt';
@@ -17999,12 +18185,15 @@ function montar(host){
     control = new AbortController();
     const signal = control.signal;
     addEventListener('keydown', onKeydown, {signal});
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsPropio){ fsPropio = false; if (full) ponerFull(false, true); } }, {signal});
+    document.addEventListener('pointerover', e => { if (e.target.closest?.('.sidebar')) rielTitulos(); }, {signal});
     addEventListener('pointerdown', e => { if (pop && !pop.el.contains(e.target) && !(pop.anchor.contains?.(e.target))) closeMenu(); }, {capture:true, signal});
     let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { ajustarAlto(); renderNow(); }, 120); }, {signal});
     let day = G.today(); reloj = setInterval(() => { if (G.today() !== day){ day = G.today(); G.syncDB(); render(); } }, 60000);
   }
   root.classList.toggle('cg-solo-lectura', !cgPuedeEditar());
   aplicarTema();
+  if (primera) ponerFull(leer(FULL_KEY) === '1', false);
   ajustarAlto();
   G.abrirProyecto(ui.proj);
   G.gantt.resetScroll();
@@ -18015,6 +18204,8 @@ function montar(host){
 function desmontar(){
   if (!montado) return;
   montado = false;
+  document.body.classList.remove('cg-activa', 'cg-full');
+  full = false; salirApiFull();
   G.gantt.finishEdit();
   closeMenu(); closeModal(); G.hidePanel();
   control?.abort(); clearInterval(reloj);
@@ -18026,7 +18217,7 @@ function refrescar(){
   if (!montado || !root.isConnected || area !== areaActiva) return false;
   G.syncDB();
   if (!proyectosDelArea().some(p => p.id === ui.proj)) irAProyecto(proyectosDelArea()[0]?.id || '');
-  renderNav();
+  renderNav(); rielTitulos();
   render();
   return true;
 }

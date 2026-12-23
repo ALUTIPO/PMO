@@ -1,0 +1,46 @@
+{
+  "gantt": {
+    ".read": "auth != null",
+    "meta": {
+      ".write": "auth != null && (root.child('roles/' + auth.uid + '/rol').val() === 'Administrador' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Proyecto' || root.child('roles/' + auth.uid + '/rol').val() === 'Gerencia' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Servicios Eléctricos' || root.child('roles/' + auth.uid + '/rol').val() === 'Líder de Terreno' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Automatización' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Taller')"
+    },
+    "solicitudes": {
+      "$solicitudId": {
+        ".write": "auth != null && (root.child('roles/' + auth.uid + '/rol').val() === 'Administrador' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Proyecto' || root.child('roles/' + auth.uid + '/rol').val() === 'Gerencia' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Servicios Eléctricos' || root.child('roles/' + auth.uid + '/rol').val() === 'Líder de Terreno' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Automatización' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Taller')",
+        "estado": {
+          ".write": "auth != null && data.parent().exists()"
+        },
+        "respondidaEn": {
+          ".write": "auth != null && data.parent().exists()"
+        }
+      }
+    },
+    "$proyectoId": {
+      "tareas": {
+        "$tareaId": {
+          ".write": "auth != null && (root.child('roles/' + auth.uid + '/rol').val() === 'Administrador' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Proyecto' || root.child('roles/' + auth.uid + '/rol').val() === 'Gerencia' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Servicios Eléctricos' || root.child('roles/' + auth.uid + '/rol').val() === 'Líder de Terreno' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Automatización' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Taller')",
+          "estado": {
+            ".write": "auth != null && data.parent().exists()"
+          },
+          "ultimaActualizacion": {
+            ".write": "auth != null && data.parent().exists()"
+          },
+          "pasos": {
+            ".write": "auth != null && data.parent().exists()"
+          },
+          "avanceManual": {
+            ".write": "auth != null && data.parent().exists()"
+          },
+          "modificadoEn": {
+            ".write": "auth != null && data.parent().exists()"
+          }
+        }
+      },
+      "avances": {
+        "$avanceId": {
+          ".write": "auth != null && (!data.exists() || ((root.child('roles/' + auth.uid + '/rol').val() === 'Administrador' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Proyecto' || root.child('roles/' + auth.uid + '/rol').val() === 'Gerencia' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Servicios Eléctricos' || root.child('roles/' + auth.uid + '/rol').val() === 'Líder de Terreno' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Automatización' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Taller')))"
+        }
+      }
+    }
+  }
+}

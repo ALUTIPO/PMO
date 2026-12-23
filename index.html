@@ -12239,7 +12239,6 @@ function agregarTareaGantt(pid, datos) {
     inicio: datos.inicio, fin: datos.fin, avance: Number(datos.avance) || 0,
     hito: !!datos.hito, predecesores: parsePredecesoresTexto(datos.predecesores),
   });
-  delete t.fechaOriginal;
   registrarHistorial({proyecto:p.codigo, accion:"Crear", detalle:`Nueva tarea de planificación: ${datos.nombre}`, usuario:DB.usuario+" · "+DB.role, criticidad:"Baja"});
   guardarEstado();
   return true;

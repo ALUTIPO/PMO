@@ -12,6 +12,10 @@ No reemplaza ni modifica la página Planificación.
   los roles que ven la página de horas extras.
 - Importa `.gan` (GanttProject) o la Planificación actual del proyecto; exporta CSV y `.gan`.
 - En pantallas de menos de 760 px muestra lista y Actualizar.
+- Grupos (V3.48.2): con un grupo seleccionado, «+ Tarea», «+ Grupo», «+ Hito» y «+ Agregar tarea»
+  crean dentro de él; con una tarea seleccionada, debajo de ella. Una fila se mueve con Tab,
+  arrastrándola sobre el grupo o con «Mover a grupo…» / «Sacar del grupo» (menú ⋯ y panel).
+  Un grupo vacío muestra «—» y no cuenta en fechas ni avance.
 
 ## Datos
 | Ruta | Contenido |

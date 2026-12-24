@@ -617,7 +617,8 @@ table { min-width: 560px; }
 .cg-root .cg-c-inicio,.cg-root .cg-c-fin,.cg-root .cg-c-dur,.cg-root .cg-c-est{justify-content:flex-end;font-variant-numeric:tabular-nums;font-size:12px}
 .cg-root .cg-gh .cg-c-inicio,.cg-root .cg-gh .cg-c-fin,.cg-root .cg-gh .cg-c-dur,.cg-root .cg-gh .cg-c-est{justify-content:center}
 .cg-root .cg-c-menu{justify-content:center;padding:0}
-.cg-root .cg-indent{flex:none;margin-right:-6px}
+.cg-root .cg-indent{flex:none;margin-right:-6px;display:flex;align-self:stretch}
+.cg-root .cg-indent i{flex:1;background:linear-gradient(var(--cg-line2),var(--cg-line2)) 7px 0/1px 100% no-repeat}
 .cg-root .cg-tg{width:16px;height:16px;border:1px solid var(--cg-line2);border-radius:3px;line-height:12px;text-align:center;flex:none;font-size:13px;color:var(--cg-muted);background:var(--cg-bg)}
 .cg-root .cg-tg-sp{width:16px;flex:none}
 .cg-root .cg-nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -632,7 +633,8 @@ table { min-width: 560px; }
 .cg-root .cg-c-inicio:has(.cg-cell-in),.cg-root .cg-c-fin:has(.cg-cell-in){overflow:visible;z-index:3}
 .cg-root .cg-c-inicio .cg-cell-in,.cg-root .cg-c-fin .cg-cell-in{width:128px;flex:none}
 .cg-root .cg-dropmark{position:absolute;right:0;background:var(--cg-accent);pointer-events:none;z-index:4}
-.cg-root .cg-dropmark.cg-into{background:transparent;border:2px solid var(--cg-accent);border-radius:4px}
+.cg-root .cg-dropmark.cg-into{display:flex;align-items:center;justify-content:flex-end;padding-right:10px;background:color-mix(in srgb,var(--cg-accent) 18%,transparent);border:2px solid var(--cg-accent);border-radius:4px;color:var(--cg-accent);font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden}
+.cg-root .cg-vacio{position:absolute;top:50%;transform:translateY(-50%);z-index:3;white-space:nowrap;pointer-events:none;padding:2px 10px;border:1.5px dashed var(--cg-muted);border-radius:5px;background:var(--cg-bg);color:var(--cg-muted);font-size:11.5px}
 .cg-root #cg-gsplit{width:5px;flex:none;cursor:col-resize;background:var(--cg-line);touch-action:none}
 .cg-root #cg-gsplit:hover{background:var(--cg-accent)}
 .cg-root #cg-gr{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -1070,7 +1072,7 @@ body.cg-activa .wms-fab{display:none}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.48.1";
+const APP_VERSION = "3.48.2";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -15515,12 +15517,17 @@ function model(){
     n.kids.forEach((k,i) => walk(p, k, depth+1, wbs + '.' + (i+1)));
     const t = n.t;
     n.isGroup = t.tipo === 'grupo' || n.kids.length > 0;
+    /* grupo vacío (o solo con subgrupos vacíos): sin fechas ni avance propios y fuera de los totales */
+    const con = n.kids.filter(k => !k.vacio);
+    n.vacio = n.isGroup && !con.length;
     if (n.kids.length){
-      n.ini = Math.min(...n.kids.map(k => k.ini));
-      n.fin = Math.max(...n.kids.map(k => k.fin));
-      n.dur = Math.max(1, bizCount(n.ini, n.fin));
-      const a = agg(n.kids); n.prog = a.real; n.plan = a.plan;
-      n.est = n.kids.reduce((s,k) => s + k.est, 0);
+      if (con.length){
+        n.ini = Math.min(...con.map(k => k.ini));
+        n.fin = Math.max(...con.map(k => k.fin));
+        n.dur = Math.max(1, bizCount(n.ini, n.fin));
+      } else { n.ini = t.ini; n.fin = t.fin; n.dur = t.dur; }
+      const a = agg(con); n.prog = a.real; n.plan = a.plan;
+      n.est = con.reduce((s,k) => s + k.est, 0);
       t.ini = n.ini; t.fin = n.fin; t.dur = n.dur; t.tipo = 'grupo';
     } else {
       n.ini = t.ini; n.fin = t.fin; n.dur = t.dur;
@@ -15536,11 +15543,12 @@ function model(){
   }
   for (const n of nodes.values()){
     n.flags = n.proj ? flags(n.t, n.prog, n.plan, byId) : {due:'',late:'',block:false,done:false,dep:''};
-    if (n.isGroup){ n.flags.due = n.flags.late = ''; n.flags.block = false; n.flags.done = n.kids.length > 0 && n.kids.every(k => k.flags?.done || k.prog === 100); }
+    if (n.isGroup){ n.flags.due = n.flags.late = ''; n.flags.block = false; const con = n.kids.filter(k => !k.vacio); n.flags.done = con.length > 0 && con.every(k => k.flags?.done || k.prog === 100); }
     else if (n.proj && !n.flags.done) marcarAusencias(n, hoy);
   }
   for (const p of projects){
-    const r = p.roots;
+    const r = p.roots.filter(n => !n.vacio);
+    p.fechas = r.length > 0;
     p.ini = r.length ? Math.min(...r.map(n => n.ini)) : hoy;
     p.fin = r.length ? Math.max(...r.map(n => n.fin)) : hoy;
     p.dur = r.length ? bizCount(p.ini, p.fin) : 0;
@@ -15653,8 +15661,8 @@ function commit(label, changes, opts = {}){
     if (!n.kids.length) continue;
     const raw = data.tareas.get(n.id);
     if (!raw) continue;
-    const want = {inicio:iso(n.ini), fin:iso(n.fin), duracion:n.dur, tipo:'grupo'};
-    if (raw.inicio !== want.inicio || raw.fin !== want.fin || raw.duracion !== want.duracion || raw.tipo !== 'grupo'){
+    const want = n.vacio ? {tipo:'grupo'} : {inicio:iso(n.ini), fin:iso(n.fin), duracion:n.dur, tipo:'grupo'};
+    if (Object.keys(want).some(k => raw[k] !== want[k])){
       const k = 'tareas/' + n.id;
       let w = list.find(x => x.col + '/' + x.id === k);
       if (!w){ const from = saved.get(n.id); if (!from) continue; w = {col:'tareas', id:n.id, from:clone(from), to:clone(from)}; extra.push(w); }
@@ -15712,8 +15720,9 @@ function schedule(edits){
   const m = model();
   const cur = new Map();
   const val = n => {
-    if (n.kids.length){
-      const vs = n.kids.map(val);
+    const con = n.kids.filter(k => !k.vacio);
+    if (con.length){
+      const vs = con.map(val);
       return {ini:Math.min(...vs.map(v => v.ini)), fin:Math.max(...vs.map(v => v.fin)), tipo:'grupo'};
     }
     const c = cur.get(n.id);
@@ -15738,7 +15747,7 @@ function schedule(edits){
         target = Math.max(...n.t.predecesoras.filter(x => m.nodes.has(x.id)).map(x => requiredStart(val(m.nodes.get(x.id)), x, dur)));
       if (target === null || target === nv.ini) continue;
       const delta = target > nv.ini ? bizCount(snapFwd(nv.ini), prevBiz(target)) : -bizCount(target, prevBiz(nv.ini));
-      for (const leaf of leavesOf(n)){
+      for (const leaf of leavesOf(n).filter(l => l === n || !l.vacio)){
         const v = val(leaf);
         cur.set(leaf.id, {ini:n.kids.length ? shiftBiz(v.ini, delta) : target, dur:v.dur});
         touch(leaf);
@@ -15775,7 +15784,7 @@ function criticalSet(p){
     memo.set(n.id, end);
     let lf = end;
     for (let q = n; q && depth < 400; q = q.parent) for (const {n:s, d} of succ.get(q.id) || []){
-      for (const leaf of leavesOf(s)){
+      for (const leaf of leavesOf(s).filter(l => l === s || !l.vacio)){
         const slf = lateFin(leaf, depth+1);
         const sls = leaf.t.tipo === 'hito' ? slf : startFromEnd(slf, leaf.dur);
         const lag = Number(d.desfase) || 0;
@@ -15875,24 +15884,38 @@ function ordenAfter(list, idx){
   if (idx >= list.length - 1) return list[list.length-1].t.orden + 1000;
   return (list[idx].t.orden + list[idx+1].t.orden) / 2;
 }
-/* where: 'after' (hermano) | 'child' | 'end' */
+/* fila con el foco (o la última seleccionada); null si no hay selección */
+const focoId = () => ui.cur && ui.sel.has(ui.cur.id) ? ui.cur.id : [...ui.sel].pop() || null;
+/* grupo donde caería un elemento nuevo según la selección */
+function grupoDestino(){
+  const n = focoId() && node(focoId());
+  return n ? (n.isGroup ? n : n.parent) : null;
+}
+/* where: 'auto' (según la fila elegida: grupo = dentro, tarea = debajo) | 'after' (hermano) | 'child' | 'end' */
 function addTask(tipo, ref, where, nombre = '', edit = true){
   const p = proj();
   if (!p) return;
   if (!G.canWrite()) return;
   if (G.ofrecerRespaldo(() => addTask(tipo, ref, where, nombre, edit))) return;
   const n = ref ? node(ref) : null;
+  if (where === 'auto') where = !n ? 'end' : n.isGroup ? 'child' : 'after';
   let parentId = '', orden, ini = G.snapFwd(p.roots.length ? p.ini : G.today());
-  if (n && where === 'child'){ parentId = n.id; orden = ordenAfter(n.kids, n.kids.length-1); ini = G.snapFwd(n.ini); ui.collapsed.delete(n.id); }
+  if (n && where === 'child'){ parentId = n.id; orden = ordenAfter(n.kids, n.kids.length-1); ini = G.snapFwd(n.ini); }
   else if (n){ const s = sibs(n); parentId = n.parent?.id || ''; orden = ordenAfter(s, s.indexOf(n)); ini = G.snapFwd(n.ini); }
   else { orden = ordenAfter(p.roots, p.roots.length-1); ini = G.snapFwd(Math.max(G.today(), p.ini)); }
   const id = G.newId();
   const names = {tarea:'Nueva tarea', grupo:'Nuevo grupo', hito:'Nuevo hito'};
   const doc = newTaskDoc(p, parentId, orden, tipo, ini, {nombre:nombre || names[tipo]});
   if (!G.commit('crear ' + tipo, [{col:'tareas', id, doc}])) return;
+  const dentro = parentId ? node(parentId) : null;
+  if (dentro){
+    for (let q = dentro; q; q = q.parent) ui.collapsed.delete(q.id);
+    G.savePrefs();
+    G.toast(`${tipo === 'tarea' ? 'Agregada' : 'Agregado'} dentro de ${dentro.t.nombre}`);
+  }
   ui.sel = new Set([id]); ui.cur = {id, col:'nombre'};
   G.renderNow();
-  if (edit && !nombre){ scrollToRow(id); startEdit(id, 'nombre'); }
+  if (edit && !nombre){ scrollToRow(id); startEdit(id, 'nombre'); if (editing) editing.nuevo = true; }
   return id;
 }
 const selectedNodes = () => rows.filter(r => r.n && ui.sel.has(r.n.id)).map(r => r.n);
@@ -15914,7 +15937,8 @@ function indent(){
     ui.collapsed.delete(par.id);
   }
   for (const [id, par] of moved) if (par.t.tipo !== 'grupo') changes.push(patch(id, {tipo:'grupo'}));
-  if (changes.length) G.commit('indentar', changes); else G.toast('Para indentar, la fila necesita una tarea hermana arriba.');
+  if (!changes.length) return G.toast('Para indentar, la fila necesita una tarea hermana arriba.');
+  if (G.commit('indentar', changes) && moved.size === 1) G.toast(`Dentro de ${[...moved.values()][0].t.nombre}`);
 }
 function outdent(){
   const list = topOnly(selectedNodes()).filter(n => n.parent);
@@ -15927,6 +15951,52 @@ function outdent(){
     changes.push(patch(n.id, {parentId:par.parent?.id || '', orden, proyectoId:n.proj.id}));
   }
   G.commit('desindentar', changes);
+}
+/* la selección completa si la fila pertenece a ella; si no, solo la fila */
+const afectadas = id => topOnly(ui.sel.has(id) && ui.sel.size > 1 ? proj().all.filter(n => ui.sel.has(n.id)) : [node(id)].filter(Boolean));
+function sacarDelGrupo(id){
+  const list = afectadas(id).filter(n => n.parent);
+  if (!list.length || !G.canWrite()) return;
+  ui.sel = new Set(list.map(n => n.id)); ui.cur = {id:list[0].id, col:'nombre'};
+  const changes = [], last = new Map();
+  for (const n of list){
+    const par = n.parent, up = sibs(par), i = up.indexOf(par);
+    const lo = last.get(par.id) ?? par.t.orden, hi = i + 1 < up.length ? up[i+1].t.orden : lo + 2000;
+    const orden = (lo + hi) / 2; last.set(par.id, orden);
+    changes.push(patch(n.id, {parentId:par.parent?.id || '', orden, proyectoId:n.proj.id}));
+  }
+  if (G.commit('sacar del grupo', changes)) G.toast(list.length === 1 ? `Fuera de ${list[0].parent.t.nombre}` : `${list.length} filas fuera de su grupo`);
+  G.renderNow();
+}
+/* grupos a los que se pueden mover las filas: ni ellas mismas ni sus descendientes */
+function gruposDestino(list){
+  const dentro = g => { for (let q = g; q; q = q.parent) if (list.includes(q)) return true; return false; };
+  return proj().all.filter(g => g.isGroup && !dentro(g));
+}
+function moverAGrupo(id, alTerminar){
+  const list = afectadas(id);
+  if (!list.length || !G.canWrite()) return;
+  const grupos = gruposDestino(list).filter(g => !list.every(n => n.parent === g));
+  if (!grupos.length) return G.toast('No hay otro grupo disponible. Crea uno con «+ Grupo».');
+  const ids = list.map(n => n.id);
+  const sel = h('select',{id:'cg-moverSel', 'aria-label':'Grupo de destino'}, grupos.map(g => h('option',{value:g.id}, G.nodePath(g).split(' › ').slice(1).concat(g.t.nombre).join(' › '))));
+  G.openModal('Mover a grupo', h('form',{onsubmit:e => {
+      e.preventDefault();
+      const g = node(sel.value), mover = ids.map(node).filter(Boolean);
+      G.closeModal();
+      if (!g || !mover.length || !gruposDestino(mover).includes(g) || !G.canWrite()) return;
+      const fuera = mover.filter(n => n.parent !== g);
+      let orden = g.kids.length ? g.kids[g.kids.length-1].t.orden : 0;
+      const changes = fuera.map(n => patch(n.id, {parentId:g.id, orden:orden += 1000, proyectoId:g.proj.id}));
+      if (g.t.tipo !== 'grupo') changes.push(patch(g.id, {tipo:'grupo'}));
+      for (let q = g; q; q = q.parent) ui.collapsed.delete(q.id);
+      ui.sel = new Set(ids); ui.cur = {id:ids[0], col:'nombre'};
+      G.savePrefs();
+      if (G.commit('mover a grupo', changes)) G.toast(`${fuera.length === 1 ? 'Movida' : fuera.length + ' filas movidas'} dentro de ${g.t.nombre}`);
+      G.renderNow(); alTerminar?.();
+    }},
+    h('label',{class:'cg-fld'}, h('span',null, list.length === 1 ? `Mover «${list[0].t.nombre}» a` : `Mover ${list.length} filas a`), sel),
+    h('div',{class:'cg-acts'}, h('button',{class:'btn btn-primary', type:'submit'}, 'Mover'), h('button',{class:'btn', type:'button', onclick:() => G.closeModal()}, 'Cancelar'))));
 }
 async function removeNodes(ids){
   const list = topOnly(ids.map(node).filter(Boolean));
@@ -15976,7 +16046,7 @@ function setStart(n, ini){
   const edits = new Map();
   if (n.kids.length){
     const delta = ini > n.ini ? G.bizCount(n.ini, G.prevBiz(ini)) : -G.bizCount(ini, G.prevBiz(n.ini));
-    for (const l of G.leavesOf(n)) edits.set(l.id, {ini:G.shiftBiz(l.ini, delta), dur:l.dur});
+    for (const l of G.leavesOf(n).filter(l => !l.vacio)) edits.set(l.id, {ini:G.shiftBiz(l.ini, delta), dur:l.dur});
   } else edits.set(n.id, {ini, dur:n.dur});
   applyDates(edits, 'mover');
 }
@@ -16154,7 +16224,7 @@ function paintHeadChart(width){
   el.chead.style.width = width + 'px';
   const p = proj();
   pon(el.chead, top, bot, h('div',{class:'cg-ch-total'},
-    p.roots.length ? h('div',{class:'cg-projbar', style:`left:${X(p.ini)}px;width:${Math.max(4, X(p.fin+1) - X(p.ini))}px`, title:`${p.nombre}: ${G.flong(p.ini)} a ${G.flong(p.fin)}, ${p.real}%`}, h('i',{style:`width:${p.real}%`})) : null));
+    p.fechas ? h('div',{class:'cg-projbar', style:`left:${X(p.ini)}px;width:${Math.max(4, X(p.fin+1) - X(p.ini))}px`, title:`${p.nombre}: ${G.flong(p.ini)} a ${G.flong(p.fin)}, ${p.real}%`}, h('i',{style:`width:${p.real}%`})) : null));
 }
 function paintHeadGrid(p, total){
   const head = h('div',{class:'cg-gh', style:`width:${total}px`}, cols().map(c => {
@@ -16163,7 +16233,7 @@ function paintHeadGrid(p, total){
     if (c.k !== 'menu') cell.append(h('i',{class:'cg-colrz', 'aria-hidden':'true', onpointerdown:e => resizeCol(e, c)}));
     return cell;
   }));
-  const tot = {nombre:p.roots.length ? 'Total del proyecto' : '', inicio:p.roots.length ? G.fshort(p.ini) : '', fin:p.roots.length ? G.fshort(p.fin) : '', dur:p.dur ? p.dur + 'd' : '', est:p.est ? p.est + 'h' : '', avance:p.leaves.length ? p.real + '%' : ''};
+  const tot = {nombre:p.roots.length ? 'Total del proyecto' : '', inicio:p.fechas ? G.fshort(p.ini) : '', fin:p.fechas ? G.fshort(p.fin) : '', dur:p.dur ? p.dur + 'd' : '', est:p.est ? p.est + 'h' : '', avance:p.leaves.length ? p.real + '%' : ''};
   pon(el.glHead, head, h('div',{class:'cg-gt', style:`width:${total}px`}, cols().map(c => h('div',{class:'cg-gc cg-c-' + c.k, style:`width:${colW(c)}px`}, tot[c.k] || ''))));
 }
 function resizeCol(e, c){
@@ -16199,18 +16269,18 @@ function cellContent(n, k){
       const movil = esMovil();
       const punto = movil && (chip(f) || (f.aus ? ['aus','Asignado ausente'] : null));
       return [
-      h('span',{class:'cg-indent', style:`width:${n.depth * (movil ? 9 : 18)}px`}),
-      n.kids.length ? h('button',{class:'cg-tg', tabindex:-1, 'data-tg':n.id, 'aria-label':ui.collapsed.has(n.id) ? 'Expandir' : 'Colapsar', 'aria-expanded':String(!ui.collapsed.has(n.id))}, ui.collapsed.has(n.id) ? '+' : '−') : h('span',{class:'cg-tg-sp'}),
+      h('span',{class:'cg-indent', style:`width:${n.depth * (movil ? 9 : 16)}px`, 'aria-hidden':'true'}, Array.from({length:n.depth}, () => h('i'))),
+      n.kids.length ? h('button',{class:'cg-tg', tabindex:-1, 'data-tg':n.id, 'aria-label':ui.collapsed.has(n.id) ? 'Expandir' : 'Colapsar', 'aria-expanded':String(!ui.collapsed.has(n.id))}, ui.collapsed.has(n.id) ? '+' : '−') : n.isGroup ? h('button',{class:'cg-tg', tabindex:-1, disabled:true, title:'Grupo vacío', 'aria-label':'Grupo vacío'}, '−') : h('span',{class:'cg-tg-sp'}),
       t.tipo === 'hito' ? h('span',{class:'cg-dia', 'aria-label':'Hito'}, '◆') : null,
       h('span',{class:'cg-nm', title:t.nombre}, t.nombre || 'Sin nombre'),
       punto ? h('i',{class:'cg-punto cg-' + punto[0], title:punto[1], role:'img', 'aria-label':punto[1]}) : null];
     }
     case 'asig': return n.isGroup ? '' : t.asignados.length === 1 ? [G.avatar(t.asignados[0]), h('span',{class:'cg-nm cg-sm'}, G.nombreP(t.asignados[0]).split(' ')[0])] : t.asignados.length ? G.avatars(t.asignados, 3) : h('span',{class:'cg-ghost'}, '+ asignar');
-    case 'inicio': return G.fshort(n.ini);
-    case 'fin': return G.fshort(n.fin);
-    case 'dur': return t.tipo === 'hito' ? '0d' : n.dur + 'd';
+    case 'inicio': return n.vacio ? '—' : G.fshort(n.ini);
+    case 'fin': return n.vacio ? '—' : G.fshort(n.fin);
+    case 'dur': return n.vacio ? '—' : t.tipo === 'hito' ? '0d' : n.dur + 'd';
     case 'est': return n.est ? n.est + 'h' : '';
-    case 'avance': return t.tipo === 'grupo' && !n.kids.length ? '' : [h('span',{class:'cg-mini'}, h('i',{style:`width:${n.prog}%`})), h('span',{class:'cg-pct'}, n.prog + '%')];
+    case 'avance': return n.vacio ? '' : [h('span',{class:'cg-mini'}, h('i',{style:`width:${n.prog}%`})), h('span',{class:'cg-pct'}, n.prog + '%')];
     case 'aviso': {
       const c = chip(f), main = c ? h('span',{class:'cg-chip cg-' + c[0], title:G.motivo(f)}, c[1]) : f.dep && !f.aus ? h('span',{class:'cg-chip cg-depw', title:f.dep}, 'Dependencia') : null;
       return [main, G.ausChip(f, !!main)];
@@ -16294,7 +16364,11 @@ function drawBar(row, n){
   const g = geom(n), t = n.t, f = n.flags, crit = critical.has(n.id);
   const color = colorOf(n);
   if (n.isGroup){
-    if (!n.kids.length){ row.append(h('div',{class:'cg-glabel', style:`left:${g.l}px`}, h('b',null,t.nombre), ' · sin tareas')); return; }
+    if (n.vacio){
+      /* pegado al borde visible: el grupo vacío no tiene fecha propia */
+      row.append(h('div',{class:'cg-vacio', style:`left:${el.grScroll.scrollLeft + 8}px`}, h('b',null,t.nombre), esMovil() ? ' · Grupo vacío' : ' · Grupo vacío: arrastra tareas aquí o usa Tab'));
+      return;
+    }
     row.append(h('div',{class:'cg-gbar' + (crit ? ' cg-crit' : ''), 'data-id':n.id, style:`left:${g.l}px;width:${g.r-g.l}px;--c:${color}`}, h('i',{style:`width:${n.prog}%`}), h('s',{class:'cg-dot cg-s'}), h('s',{class:'cg-dot cg-e'})));
     row.append(h('div',{class:'cg-glabel', style:`left:${g.l}px;--c:${color}`}, h('b',null,t.nombre), h('span',null, ` | ${G.flong(n.ini)} - ${G.flong(n.fin)} · ${n.prog}%`)));
     return;
@@ -16546,6 +16620,7 @@ function assign(id){
 function editableAt(n, col){
   if (!EDITABLE.includes(col)) return false;
   if (col === 'nombre') return true;
+  if (n.vacio) return false;
   if (n.kids.length) return col === 'inicio';
   if (n.t.tipo === 'grupo') return false;
   if (n.t.tipo === 'hito' && col === 'dur') return false;
@@ -16557,7 +16632,7 @@ function startEdit(id, col, initial){
   if (!n) return;
   if (!editableAt(n, col)){
     if (col === 'avance' && n.t.pasos.length) G.openPanel(id, 'pasos');
-    else if (col !== 'nombre') G.toast('Este valor se calcula a partir de las subtareas.');
+    else if (col !== 'nombre') G.toast(n.vacio ? 'Grupo vacío: las fechas aparecen al agregarle tareas.' : 'Este valor se calcula a partir de las subtareas.');
     return;
   }
   if (!G.canWrite()) return;
@@ -16574,7 +16649,7 @@ function startEdit(id, col, initial){
   if (initial == null && type !== 'date') input.select();
   input.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Enter'){ e.preventDefault(); finishEdit(true); move(1, 0); el.glBody.focus({preventScroll:true}); }
+    if (e.key === 'Enter'){ e.preventDefault(); const nuevo = editing?.nuevo; finishEdit(true); if (!nuevo) move(1, 0); el.glBody.focus({preventScroll:true}); }
     else if (e.key === 'Tab'){ e.preventDefault(); finishEdit(true); move(0, e.shiftKey ? -1 : 1); el.glBody.focus({preventScroll:true}); }
     else if (e.key === 'Escape'){ e.preventDefault(); finishEdit(false); el.glBody.focus({preventScroll:true}); }
   });
@@ -16613,7 +16688,8 @@ function startAdd(){
   if (!G.canWrite()) return;
   const cell = $('glRows').querySelector('[data-add]');
   if (!cell) return;
-  const input = h('input',{class:'cg-cell-in', placeholder:'Nombre de la tarea y Enter', 'aria-label':'Nombre de la nueva tarea', autocomplete:'off'});
+  const g = grupoDestino();
+  const input = h('input',{class:'cg-cell-in', placeholder:g ? `Nueva tarea en ${g.t.nombre} y Enter` : 'Nombre de la tarea y Enter', 'aria-label':'Nombre de la nueva tarea', autocomplete:'off'});
   pon(cell, input);
   editing = {add:true, input, id:'+', col:'nombre', value:''};
   input.focus();
@@ -16621,9 +16697,8 @@ function startAdd(){
     const v = input.value.trim();
     if (!v) return false;
     input.value = '';
-    const last = rows.filter(r => r.n).pop()?.n;
     editing = null;
-    addTask('tarea', last ? last.id : null, 'after', v, false);
+    addTask('tarea', focoId(), 'auto', v, false);
     return true;
   };
   input.addEventListener('keydown', e => {
@@ -16710,6 +16785,9 @@ function rowMenu(id, anchor){
     }},
     {label:'Agregar debajo', action:() => addTask('tarea', id, 'after')},
     {sep:true},
+    {label:'Mover a grupo…', action:() => moverAGrupo(id)},
+    afectadas(id).some(x => x.parent) && {label:'Sacar del grupo', action:() => sacarDelGrupo(id)},
+    {sep:true},
     n.t.tipo !== 'hito' && !n.kids.length && {label:'Convertir en hito', action:() => convert(id, 'hito')},
     n.t.tipo !== 'grupo' && {label:'Convertir en grupo', action:() => convert(id, 'grupo')},
     n.t.tipo !== 'tarea' && !n.kids.length && {label:'Convertir en tarea', action:() => convert(id, 'tarea')},
@@ -16735,14 +16813,15 @@ function onRowDrag(e){
     const i = Math.floor(y / H), r = rows[i];
     drop = null; mark.hidden = true;
     if (!r?.n || inside(r.n)) return;
-    const f = (y - i*H) / H;
-    const pos = f < .3 ? 'before' : f > .7 ? 'after' : 'into';
+    const f = (y - i*H) / H, borde = r.n.isGroup ? .22 : .3;
+    const pos = f < borde ? 'before' : f > 1 - borde ? 'after' : 'into';
     drop = {t:r.n, pos};
     mark.hidden = false;
     mark.className = 'cg-dropmark cg-' + pos;
     mark.style.top = (pos === 'after' ? (i+1)*H : i*H) + 'px';
     mark.style.height = pos === 'into' ? H + 'px' : '3px';
-    mark.style.left = 52 + r.n.depth*18 + 'px';
+    mark.style.left = 52 + r.n.depth*16 + 'px';
+    mark.textContent = pos === 'into' ? `↳ Dentro de ${r.n.t.nombre}` : '';
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
@@ -16764,12 +16843,13 @@ function reparent(n, t, pos){
     const s = sibs(t).filter(k => k !== n), i = s.indexOf(t);
     changes.push(patch(n.id, {parentId:t.parent?.id || '', orden:ordenAfter(s, pos === 'before' ? i - 1 : i), proyectoId:t.proj.id}));
   }
-  G.commit('mover fila', changes);
+  const dentro = changes[0].patch.parentId;
+  if (G.commit('mover fila', changes) && dentro && dentro !== (n.parent?.id || '')) G.toast(`Dentro de ${node(dentro)?.t.nombre}`);
 }
 
 const montadoAun = () => !!$('app')?.isConnected;
 G.gantt = {toggleGrid, isEditing:() => !!editing, mount, paint, goToday:() => goToday(false), expandAll, resetScroll:() => { lastKey = ''; }, isBusy:() => dragging, fitZoom, finishEdit:() => finishEdit(true), popoverFor};
-Object.assign(G, {addTask, indent, outdent, removeNodes, duplicate, convert, applyDates, setStart, link, setPred, newTaskDoc, patchTask:patch});
+Object.assign(G, {addTask, focoId, moverAGrupo, sacarDelGrupo, indent, outdent, removeNodes, duplicate, convert, applyDates, setStart, link, setPred, newTaskDoc, patchTask:patch});
 })();
 /* panel.js — actualización de avance (tarjeta rápida y popover), selector de personas y panel de tarea */
 (() => {
@@ -17007,12 +17087,13 @@ function build(){
       h('button',{class:'btn', onclick:closePanel}, 'Cerrar'),
       editor && panel.tab !== 'actualizar' && h('button',{class:'btn btn-primary', onclick:save}, 'Guardar cambios')));
 }
+const rearmar = () => { if (panel) build(); };
 function tabDetalle(body, n){
   const d = panel.draft;
   const group = panel.group, hito = d.tipo === 'hito';
-  const ini = h('input',{type:'date', value:d.inicio, disabled:group, onchange:e => { const v = dn(e.target.value); if (v === null) return; d.inicio = iso(G.snapFwd(v)); e.target.value = d.inicio; sync(); }});
-  const fin = h('input',{type:'date', value:d.fin, disabled:group || hito, onchange:e => { const v = dn(e.target.value); if (v === null) return; const f = Math.max(dn(d.inicio), G.snapBack(v)); d.fin = iso(f); d.duracion = Math.max(1, G.bizCount(dn(d.inicio), f)); e.target.value = d.fin; dur.value = d.duracion; drawDisp(); }});
-  const dur = h('input',{type:'number', min:1, value:d.duracion, disabled:group || hito, onchange:e => { d.duracion = Math.max(1, Math.min(999, Math.round(+e.target.value || 1))); e.target.value = d.duracion; sync(); }});
+  const ini = h('input',{type:'date', value:n.vacio ? '' : d.inicio, disabled:group, onchange:e => { const v = dn(e.target.value); if (v === null) return; d.inicio = iso(G.snapFwd(v)); e.target.value = d.inicio; sync(); }});
+  const fin = h('input',{type:'date', value:n.vacio ? '' : d.fin, disabled:group || hito, onchange:e => { const v = dn(e.target.value); if (v === null) return; const f = Math.max(dn(d.inicio), G.snapBack(v)); d.fin = iso(f); d.duracion = Math.max(1, G.bizCount(dn(d.inicio), f)); e.target.value = d.fin; dur.value = d.duracion; drawDisp(); }});
+  const dur = h('input',{type:'number', min:1, value:n.vacio ? '' : d.duracion, disabled:group || hito, onchange:e => { d.duracion = Math.max(1, Math.min(999, Math.round(+e.target.value || 1))); e.target.value = d.duracion; sync(); }});
   const sync = () => { d.fin = iso(hito ? dn(d.inicio) : G.endOf(dn(d.inicio), d.duracion)); fin.value = d.fin; drawDisp(); };
   const who = h('div',{class:'cg-who'});
   const periodo = () => [[dn(d.inicio), dn(d.fin)]];
@@ -17049,12 +17130,16 @@ function tabDetalle(body, n){
     fld('Nombre', h('input',{id:'cg-f-nombre', value:d.nombre, autocomplete:'off', oninput:e => { d.nombre = e.target.value; $('dTitle').textContent = d.nombre || 'Sin nombre'; }}), true),
     fld('Tipo', select(G.TIPOS, d.tipo, v => { d.tipo = v; d.duracion = v === 'hito' ? 0 : Math.max(1, d.duracion); if (v === 'hito') d.fin = d.inicio; build(); }, {disabled:!!n.kids.length})),
     fld('Prioridad', select(G.PRIORIDADES, d.prioridad, v => d.prioridad = v)),
+    h('div',{class:'cg-fld cg-full'}, h('span',null,'Grupo'), h('div',{class:'cg-who'},
+      h('span',null, n.parent ? n.parent.t.nombre : 'Sin grupo'),
+      cgPuedeEditar() ? h('button',{type:'button', class:'btn btn-sm', onclick:() => G.moverAGrupo(n.id, rearmar)}, 'Mover a grupo…') : null,
+      cgPuedeEditar() && n.parent ? h('button',{type:'button', class:'btn btn-sm', onclick:() => { G.sacarDelGrupo(n.id); rearmar(); }}, 'Sacar del grupo') : null)),
     h('div',{class:'cg-fld cg-full'}, h('span',null,'Asignados'), who),
     disp,
     fld('Inicio', ini), fld('Fin', fin),
     fld('Duración (días hábiles)', dur),
     fld('Estimación (horas)', h('input',{type:'number', min:0, value:d.estimacionHoras || '', disabled:group, oninput:e => d.estimacionHoras = Math.max(0, +e.target.value || 0)})),
-    group ? h('p',{class:'cg-muted cg-full'}, 'Las fechas del grupo se calculan a partir de sus tareas.') : null,
+    group ? h('p',{class:'cg-muted cg-full'}, n.vacio ? 'Grupo vacío: las fechas aparecerán al agregarle tareas.' : 'Las fechas del grupo se calculan a partir de sus tareas.') : null,
     group ? null : fld('Estado', select(G.ESTADOS, d.estado, v => { d.estado = v; drawDisp(); })),
     group ? null : fld('Frecuencia de actualización', select(G.FRECUENCIAS, d.frecuencia, v => d.frecuencia = v)),
     h('div',{class:'cg-fld cg-full'}, h('span',null,'Color'), swatches),
@@ -17450,11 +17535,11 @@ function movil(root){
     if (!has(n)) return;
     const open = !ui.collapsed.has(n.id);
     out.push(h('div',{class:'cg-mrow' + (n.isGroup ? ' cg-grp' : ''), style:`--d:${n.depth};--c:${n.t.color || p.color}`},
-      n.kids.length ? h('button',{class:'cg-tg', 'data-k':'mt:'+n.id, 'aria-label':open ? 'Colapsar' : 'Expandir', 'aria-expanded':String(open), onclick:() => { open ? ui.collapsed.add(n.id) : ui.collapsed.delete(n.id); G.savePrefs(); G.renderNow(); }}, open ? '−' : '+') : h('span',{class:'cg-tg-sp'}),
+      !n.kids.length && n.isGroup ? h('button',{class:'cg-tg', disabled:true, 'aria-label':'Grupo vacío'}, '−') : n.kids.length ? h('button',{class:'cg-tg', 'data-k':'mt:'+n.id, 'aria-label':open ? 'Colapsar' : 'Expandir', 'aria-expanded':String(open), onclick:() => { open ? ui.collapsed.add(n.id) : ui.collapsed.delete(n.id); G.savePrefs(); G.renderNow(); }}, open ? '−' : '+') : h('span',{class:'cg-tg-sp'}),
       h('button',{class:'cg-mmain', 'data-k':'mm:'+n.id, onclick:() => G.openPanel(n.id)},
         h('span',{class:'cg-mname'}, n.t.tipo === 'hito' ? '◆ ' : '', n.t.nombre),
-        h('span',{class:'cg-mmeta'}, `${G.fdm(n.ini)} a ${G.fdm(n.fin)} · ${n.prog}%`, chipOf(n.flags)),
-        h('span',{class:'cg-mini cg-wide'}, h('i',{style:`width:${n.prog}%`}))),
+        h('span',{class:'cg-mmeta'}, n.vacio ? 'Grupo vacío' : `${G.fdm(n.ini)} a ${G.fdm(n.fin)} · ${n.prog}%`, chipOf(n.flags)),
+        n.vacio ? null : h('span',{class:'cg-mini cg-wide'}, h('i',{style:`width:${n.prog}%`}))),
       n.isGroup ? null : G.avatars(n.t.asignados, 2)));
     if (open) n.kids.forEach(push);
   };
@@ -18102,10 +18187,9 @@ function enlazar(){
   $('btnGrid').addEventListener('click', G.gantt.toggleGrid);
   $('ausBar').addEventListener('click', e => { if (root.classList.contains('cg-movil') && !e.target.closest('.cg-ibtn,.cg-ab-name')) $('ausBar').classList.toggle('cg-abierto'); });
   $('btnFilter').addEventListener('click', e => filterMenu(e.currentTarget));
-  const after = () => ui.cur?.id !== '+' ? ui.cur?.id : null;
-  $('btnTask').addEventListener('click', () => G.addTask('tarea', after(), 'after'));
-  $('btnGroup').addEventListener('click', () => G.addTask('grupo', after(), 'after'));
-  $('btnMile').addEventListener('click', () => G.addTask('hito', after(), 'after'));
+  $('btnTask').addEventListener('click', () => G.addTask('tarea', G.focoId(), 'auto'));
+  $('btnGroup').addEventListener('click', () => G.addTask('grupo', G.focoId(), 'auto'));
+  $('btnMile').addEventListener('click', () => G.addTask('hito', G.focoId(), 'auto'));
   $('btnIndent').addEventListener('click', G.indent);
   $('btnOutdent').addEventListener('click', G.outdent);
   $('btnExpand').addEventListener('click', () => G.gantt.expandAll(true));

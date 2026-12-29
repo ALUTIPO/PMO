@@ -1117,7 +1117,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.50.2";
+const APP_VERSION = "3.50.3";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18287,14 +18287,14 @@ function fabParseLineas(txt, tipo) {
     if (!l.trim()) return;
     const c = l.split(/\t|;/).map(s => s.trim());
     if (tipo === "perfil") { const largo = Number(String(c[2]).replace(",", ".")), cant = Number(String(c[3]).replace(",", "."));
-      if (c[0] && largo > 0 && cant > 0) out.push({ sku: c[0], desc: c[1] || "", largo, cant }); }
+      if (c[0] && largo > 0 && cant > 0) out.push({ sku: c[0], desc: c[1] || "", largo, cant, sub: c[4] || "" }); }
     else { const cant = Number(String(c[2]).replace(",", "."));
-      if (c[0] && cant > 0) out.push({ sku: c[0], desc: c[1] || "", cant, unidad: c[3] || "pc" }); }
+      if (c[0] && cant > 0) out.push({ sku: c[0], desc: c[1] || "", cant, unidad: c[3] || "pc", sub: c[4] || "" }); }
   });
   return out;
 }
 function fabLineasTxt(arr, tipo) {
-  return _fabArr(arr).map(x => tipo === "perfil" ? [x.sku, x.desc, x.largo, x.cant].join("\t") : [x.sku, x.desc, x.cant, x.unidad || "pc"].join("\t")).join("\n");
+  return _fabArr(arr).map(x => tipo === "perfil" ? [x.sku, x.desc, x.largo, x.cant, x.sub || ""].join("\t") : [x.sku, x.desc, x.cant, x.unidad || "pc", x.sub || ""].join("\t")).join("\n");
 }
 function fabMetrosPack(prod) {
   const m = {}; _fabArr(prod.perfiles).forEach(p => { m[p.sku] = (m[p.sku] || 0) + p.largo * p.cant / 1000; });
@@ -18432,24 +18432,112 @@ function fabModalOrden() {
         </div>
         ${fila("user", "Cliente", true, `<input type="text" id="foCli" placeholder="Cliente">`)}
         ${fila("tag", "Referencia", false, `<input type="text" id="foRef" placeholder="Ej: Mesa de trabajo PG40">`)}
+        <div style="margin:2px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn btn-sm" style="cursor:pointer;margin:0">📥 Subir Excel con el BOM<input type="file" accept=".xlsx,.xlsm,.xls,.csv" style="display:none" onchange="fabSubirExcel(this)"></label><span class="hint" style="margin:0">Lee los perfiles y accesorios del Excel (sin precios) y arma el BOM solo.</span></div>
         <div class="fabm-two fabm-prod">
           ${fila("caja", "Producto", true, `<select id="foProd" onchange="fabProdCambio(this.value)">${prods.map(p => `<option value="${p.id}">${escaparHtml(p.nombre)}</option>`).join("")}<option value="__nuevo"${prods.length ? "" : " selected"}>➕ Nuevo (pegar lista)…</option></select>`)}
-          ${fila("cajas", "Cantidad", true, `<input type="number" id="foCant" value="1" min="1" step="1">`)}
+          ${fila("cajas", "Cantidad", true, `<input type="number" id="foCant" value="1" min="1" step="1" oninput="fabBomVista()">`)}
         </div>
         <div id="foNuevoBox" style="display:${prods.length ? "none" : "block"};margin:2px 0 8px">
           <input type="text" id="foNNombre" placeholder="Nombre del producto (ej: Mesa de trabajo PG40 1200x700)" style="width:100%;margin-bottom:6px">
+          <div id="foBomVista" style="margin-top:6px"></div>
+          <details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:#1f5fb8">✎ Ver o editar la lista (texto)</summary>
           <label class="field-label">Perfiles por unidad — SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas</label>
-          <textarea id="foNPerfiles" rows="5" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4"></textarea>
+          <textarea id="foNPerfiles" rows="5" oninput="fabBomVista()" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4"></textarea>
           <label class="field-label">Accesorios por unidad (opcional) — SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad</label>
-          <textarea id="foNAcc" rows="3" style="width:100%;font-family:monospace;font-size:12px"></textarea>
-          <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="foNGuardar" checked> Guardar también como producto tipo</label>
+          <textarea id="foNAcc" rows="3" oninput="fabBomVista()" style="width:100%;font-family:monospace;font-size:12px"></textarea>
           <div class="hint">Se puede pegar directo desde Excel.</div>
+          </details>
+          <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="foNGuardar" checked> Guardar también como producto tipo</label>
         </div>
         <div class="fabm-chk"><label><input type="checkbox" id="foRetazos" checked><span class="fabm-ico">${fabIco("reciclar")}</span> Usar retazos guardados</label><span class="fabm-info" title="Se ocupan primero los retazos guardados del mismo perfil; solo después se abren barras nuevas.">${fabIco("info")}</span></div>
         <div class="fabm-btns"><button class="fabm-cancel" onclick="closeModal()">${fabIco("x")} Cancelar</button><button class="fabm-go" onclick="fabCrearOrden()">${fabIco("calc")} Calcular</button></div>
       </div>
     </div>`, 880);
   const m = document.querySelector("#modalRoot .modal"); if (m) m.classList.add("fabm");
+}
+/* ---------- Subir Excel con el BOM ----------
+   Lee la hoja que tenga columnas ITEM / DESCRIPCION / LARGO / BARRAS (o CANT.). Las filas con "Manual" (o un título sin código)
+   abren un subconjunto. Los precios NO se leen ni se guardan (el BOM no lleva costos). */
+function _fabSkuTxt(v) { return String(v == null ? "" : v).trim().replace(/^="?|"$/g, "").trim(); }
+function _fabNumTxt(v) { const n = Number(String(v == null ? "" : v).replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; }
+function fabExtraerBOM(wb) {
+  const esSku = x => /^[0-9][0-9A-Za-z._\-]{3,}$/.test(x) && /[.\-]/.test(x);
+  const hojas = wb.SheetNames.slice().sort((a, b) => (/venta|bom|lista|material/i.test(b) ? 1 : 0) - (/venta|bom|lista|material/i.test(a) ? 1 : 0));
+  for (const nombre of hojas) {
+    const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, raw: true, defval: "" });
+    let h = -1, C = {};
+    for (let r = 0; r < Math.min(filas.length, 80); r++) {
+      const cel = filas[r].map(x => String(x).toLowerCase().replace(/\s+/g, " ").trim());
+      const iItem = cel.findIndex(x => /^item/.test(x)), iDesc = cel.findIndex(x => /^descrip/.test(x));
+      if (iItem >= 0 && iDesc >= 0 && cel.some(x => /largo/.test(x))) { h = r; C = { sku: iItem, desc: iDesc, largo: cel.findIndex(x => /largo/.test(x)), pzs: cel.findIndex(x => /^(barras|piezas)/.test(x)),
+        uni: cel.findIndex(x => /^unidad/.test(x)), cant: cel.findIndex(x => /^cant/.test(x)) }; break; }
+    }
+    if (h < 0) continue;
+    const perfiles = [], accesorios = [], avisos = []; let sub = "";
+    const meta = { cliente: "", referencia: "", hoja: nombre };
+    for (let r = 0; r < h; r++) filas[r].forEach((x, c) => { const t = String(x).trim().toUpperCase();
+      if (t === "CLIENTE:") meta.cliente = String((filas[r + 1] || [])[c] || (filas[r + 2] || [])[c] || "").trim();
+      if (t === "REFERENCIA:") meta.referencia = String((filas[r + 1] || [])[c] || (filas[r + 2] || [])[c] || "").trim(); });
+    for (let r = h + 1; r < filas.length; r++) {
+      const row = filas[r], sku = _fabSkuTxt(row[C.sku]), desc = String(row[C.desc] || "").trim();
+      if (/^total/i.test(sku) || /^total/i.test(desc)) continue;
+      if (!esSku(sku)) { if (desc && !_fabNumTxt(row[C.cant]) && !_fabNumTxt(row[C.largo])) sub = desc; else if (/^manual$/i.test(String(row[0]).trim()) && desc) sub = desc; continue; }
+      const largo = _fabNumTxt(row[C.largo]), pzs = C.pzs >= 0 ? _fabNumTxt(row[C.pzs]) : 0;
+      if (largo > 0) { if (pzs > 0) perfiles.push({ sku, desc, largo, cant: pzs, sub }); else avisos.push("Perfil " + sku + " (" + largo + " mm) sin cantidad de piezas: omitido."); }
+      else { const cant = _fabNumTxt(row[C.cant]); if (cant > 0) accesorios.push({ sku, desc, cant, unidad: String(row[C.uni] || "pc").trim() || "pc", sub }); else avisos.push(sku + " sin cantidad: omitido."); }
+    }
+    if (perfiles.length || accesorios.length) return { perfiles, accesorios, avisos, meta };
+  }
+  return null;
+}
+async function fabSubirExcel(inp) {
+  const file = inp.files && inp.files[0]; if (!file) return;
+  if (!(await asegurarXLSX())) { toast("No se pudo cargar el lector de Excel. Revisa tu conexión.", "danger"); return; }
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" }), bom = fabExtraerBOM(wb);
+    if (!bom) { toast("No encontré una tabla con ITEM / DESCRIPCION / LARGO / BARRAS en ese Excel.", "danger"); return; }
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+    set("foProd", "__nuevo"); fabProdCambio("__nuevo");
+    set("foNPerfiles", fabLineasTxt(bom.perfiles, "perfil")); set("foNAcc", fabLineasTxt(bom.accesorios, "acc"));
+    set("foNNombre", bom.meta.referencia || file.name.replace(/\.[^.]+$/, ""));
+    if (!document.getElementById("foCli").value && bom.meta.cliente && bom.meta.cliente !== "0") set("foCli", bom.meta.cliente);
+    if (!document.getElementById("foRef").value && bom.meta.referencia) set("foRef", bom.meta.referencia);
+    fabBomVista(bom.avisos);
+    toast("BOM leído: " + bom.perfiles.length + " líneas de perfil y " + bom.accesorios.length + " accesorios. Revísalo y pulsa Calcular.", "ok");
+  } catch (e) { toast("No se pudo leer el Excel: " + e.message, "danger"); }
+  inp.value = "";
+}
+function fabBomHtml(perfiles, accesorios, mult, avisos) {
+  const subs = [...new Set([...perfiles, ...accesorios].map(x => x.sub || ""))];
+  const filas = sub => perfiles.filter(x => (x.sub || "") === sub).map(p => `<tr><td>${escaparHtml(p.sku)}</td><td>${escaparHtml(p.desc)}</td><td style="text-align:right">${p.largo}</td><td style="text-align:right">${p.cant * mult}</td><td>pieza</td></tr>`).join("")
+    + accesorios.filter(x => (x.sub || "") === sub).map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td></td><td style="text-align:right">${_fabNum(a.cant * mult, 2)}</td><td>${escaparHtml(a.unidad || "pc")}</td></tr>`).join("");
+  return (avisos && avisos.length ? `<div class="hint" style="color:#b45309">⚠ ${avisos.map(escaparHtml).join("<br>⚠ ")}</div>` : "")
+    + `<div class="tbl-wrap" style="max-height:220px;overflow:auto"><table class="tbl"><thead><tr><th>Item</th><th>Descripción</th><th style="text-align:right">Largo (mm)</th><th style="text-align:right">Cant.${mult > 1 ? " ×" + mult : ""}</th><th>Un.</th></tr></thead><tbody>`
+    + subs.map(sb => (subs.length > 1 || sb ? `<tr><td colspan="5" style="background:#eef2f7;font-weight:700">${escaparHtml(sb || "Sin subconjunto")}</td></tr>` : "") + filas(sb)).join("") + `</tbody></table></div>`;
+}
+function fabBomVista(avisos) {
+  const box = document.getElementById("foBomVista"); if (!box) return;
+  const p = fabParseLineas(document.getElementById("foNPerfiles").value, "perfil"), a = fabParseLineas(document.getElementById("foNAcc").value, "acc");
+  box.innerHTML = (p.length || a.length) ? `<b style="font-size:12px">BOM (por unidad) — ${p.length} perfiles · ${a.length} accesorios</b>` + fabBomHtml(p, a, Math.max(1, Math.round(Number(document.getElementById("foCant").value) || 1)), avisos) : "";
+}
+/* Archivo para subir a Bsale: mismas columnas que la plantilla de stock que exporta Bsale (SKU, Variante, Stock, Costo Neto, Serie, Moneda, Tipo de Cambio). Sin costos. */
+async function fabBsale(id, perfilesEn) {
+  const o = FAB.ordenes[id]; if (!o) return;
+  if (!(await asegurarXLSX())) { toast("No se pudo cargar el generador de Excel.", "danger"); return; }
+  const filas = [];
+  o.resultado.perfiles.forEach(g => { const n = perfilesEn === "metros" ? Math.round(g.resumen.metrosNuevos * 1000) / 1000 : g.resumen.barrasNuevas; if (n > 0) filas.push({ "SKU": g.sku, "Variante": g.desc, "Stock": n, "Costo Neto": "", "Serie": "", "Moneda": "", "Tipo de Cambio": "" }); });
+  o.resultado.accesorios.forEach(a => filas.push({ "SKU": a.sku, "Variante": a.desc, "Stock": Math.round(a.cant * 1000) / 1000, "Costo Neto": "", "Serie": "", "Moneda": "", "Tipo de Cambio": "" }));
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(filas);
+  Object.keys(ws).forEach(k => { if (/^A\d+$/.test(k) && k !== "A1") ws[k].t = "s"; });
+  XLSX.utils.book_append_sheet(wb, ws, "Stock");
+  const nombre = "Bsale_" + o.nroPCL.replace(/^PCL/, "") + "_" + (perfilesEn === "metros" ? "perfiles_en_metros" : "perfiles_en_barras") + ".xlsx";
+  XLSX.writeFile(wb, nombre); toast("Descargado: " + nombre, "ok");
+  try { registrarHistorial({ proyecto: o.proyecto, accion: "Exportar", detalle: "Archivo Bsale de la orden " + o.nroPCL + " (" + filas.length + " líneas, perfiles en " + (perfilesEn || "barras") + ")", usuario: DB.usuario + " · " + DB.role, criticidad: "Baja" }); guardarEstado(); } catch (e) {}
+}
+function fabBomOrdenHtml(o) {
+  const p = o.productoInline || FAB.productos[o.productoId]; if (!p) return "";
+  const mult = Number(o.cantidad) || 1;
+  return `<details class="card" style="margin-bottom:12px" open><summary style="cursor:pointer"><b>BOM de la orden</b> <span class="hint">· ${mult} × ${escaparHtml(p.nombre || "")} — de aquí salen el PCL y el APL</span></summary>${fabBomHtml(_fabArr(p.perfiles), _fabArr(p.accesorios), mult, [])}</details>`;
 }
 function fabProdCambio(v) { const b = document.getElementById('foNuevoBox'); if (b) b.style.display = v === '__nuevo' ? 'block' : 'none'; }
 async function fabCrearOrden() {
@@ -18531,7 +18619,7 @@ async function fabEliminarOrden(id) {
 
 /* ---------- Exportación (Excel / PDF), mismo formato que el libro actual ---------- */
 function fabAoa(o) {
-  const res = o.resultado, cab = (titulo, nro) => [[titulo], ["Nº", nro, "FECHA", o.fecha, "REV", o.rev, "PROYECTO", o.proyecto, "SISTEMA", o.sistema], ["CLIENTE:", o.cliente, "REFERENCIA:", o.referencia], []];
+  const res = o.resultado, cab = (titulo, nro) => [[titulo], ["ALUTIPO CHILE SPA · RUT 77.193.589-3 · Sergio Vieira de Mello 4046, Macul, Santiago"], ["Nº", nro, "FECHA", o.fecha, "REV", o.rev, "PROYECTO", o.proyecto, "SISTEMA", o.sistema], ["CLIENTE:", o.cliente, "REFERENCIA:", o.referencia], []];
   const pcl = cab("PROFILE CUTTING LIST", o.nroPCL); pcl.push(["ITEM", "DESCRIPCION", "LARGO (mm)", "PIEZAS", "BARRAS NUEVAS"]);
   res.perfiles.forEach(g => { g.piezas.forEach((p, i) => pcl.push([i === 0 ? g.sku : "", i === 0 ? g.desc : "", p.largo, p.cant, i === 0 ? g.resumen.barrasNuevas : ""])); pcl.push(["Total " + g.sku, "", "", g.piezas.reduce((s, p) => s + p.cant, 0), g.resumen.barrasNuevas]); pcl.push([]); });
   const plan = cab("PLAN DE CORTE (barra " + FAB.cfg.barraMm + " mm, sierra " + FAB.cfg.sierraMm + " mm)", o.nroPCL); plan.push(["ITEM", "BARRA", "ORIGEN", "CORTES (mm)", "SOBRANTE (mm)", "RETAZO", "DECISIÓN"]);
@@ -18620,7 +18708,7 @@ function fabImprimir(id) {
     .firmas{display:flex;gap:20px;margin-top:20px;text-align:center;font-size:11px;break-inside:avoid} .firmas div{flex:1;border-top:1px solid #64748b;padding-top:3px}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact} .nb{display:none} @media screen{.nb{display:block;margin:10px}}</style></head><body>
     <div class="nb"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
-    <div class="top"><div><div style="font-size:10px;letter-spacing:2px;color:#64748b">HOJA DE TALLER</div><h1>ORDEN DE CORTE Y ARMADO</h1><div>${escaparHtml(o.referencia || prod)} · ${o.cantidad} × ${escaparHtml(prod)}</div><div>Cliente: ${escaparHtml(o.cliente || "—")}</div></div>
+    <div class="top"><div><div style="font-size:10px;letter-spacing:2px;color:#64748b">HOJA DE TALLER · ALUTIPO CHILE SPA · RUT 77.193.589-3 · Sergio Vieira de Mello 4046, Macul</div><h1>ORDEN DE CORTE Y ARMADO</h1><div>${escaparHtml(o.referencia || prod)} · ${o.cantidad} × ${escaparHtml(prod)}</div><div>Cliente: ${escaparHtml(o.cliente || "—")}</div></div>
       <div class="meta">PCL: <b>${escaparHtml(o.nroPCL)}</b><br>APL: <b>${escaparHtml(o.nroAPL)}</b><br>Proyecto: ${escaparHtml(o.proyecto)}<br>Fecha: ${escaparHtml(o.fecha || "")}</div></div>
     <div class="kp"><div>Barra<b>${cfg.barraMm} mm</b></div><div>Sierra<b>${cfg.sierraMm} mm</b></div><div>Despunte<b>${cfg.despunteMm || 0} mm</b></div><div>Barras nuevas<b>${K.nuevas}</b></div><div>Aprovechamiento<b>${_fabNum(K.aprov, 1)}%</b></div></div>
     <p style="font-size:11px;background:#f1f5f9;border-left:4px solid #1e293b;padding:4px 8px"><b>Instrucciones:</b> cortar en el orden indicado, marcar ☐ cada pieza cortada y etiquetarla. Los sobrantes marcados GUARDAR se rotulan con su medida y su número de retazo.</p>
@@ -18650,10 +18738,10 @@ function fabHtmlOrden(o) {
     ${res.accesorios.map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin accesorios.</td></tr>'}</tbody></table></div></div>`;
   return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
     <div class="flex-gap"><button class="btn" onclick="fabOrdenSel=null;renderAll()">‹ Volver</button>
-    <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button><button class="btn btn-primary" onclick="fabImprimir('${o.id}')">🖨 Hoja de taller</button>
+    <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button><button class="btn" title="Archivo en el formato de la plantilla de stock de Bsale: perfiles en barras nuevas y accesorios, sin costos" onclick="fabBsale('${o.id}','barras')">⬇ Para Bsale (barras)</button><button class="btn" title="Igual, pero los perfiles en metros" onclick="fabBsale('${o.id}','metros')">⬇ Bsale (metros)</button><button class="btn btn-primary" onclick="fabImprimir('${o.id}')">🖨 Hoja de taller</button>
     ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
     ${res.errores.length ? `<div class="card" style="border-color:#c0392b"><b>⚠ Revisar</b><div class="hint">${res.errores.map(escaparHtml).join("<br>")}</div></div>` : ""}
-    ${fabKpiHtml(o)}
+    ${fabBomOrdenHtml(o)}${fabKpiHtml(o)}
     <div class="hint" style="margin-bottom:8px">Con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m; el consumo real de barras es ${_fabNum(real, 1)} m.</div>
     <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
 }

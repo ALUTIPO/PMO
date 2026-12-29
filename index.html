@@ -968,7 +968,7 @@ table { min-width: 560px; }
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.49.1";
+const APP_VERSION = "3.49.2";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18429,6 +18429,7 @@ function fabHtmlOrden(o) {
     <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
 }
 function renderFabricacion() {
+  if (areaActiva !== "fabricacion") return '<div class="card"><b>Este módulo es del área Fabricación.</b><div class="hint">Cambia a «🔧 Fabricación» en la parte superior del menú.</div></div>';
   fabIniciar();
   const ed = puedeEditarFab();
   let cuerpo = "";
@@ -18521,7 +18522,7 @@ function NAV_ACTUAL() {
   ]};
   const taller = {group:"🛠 Taller, calidad y equipo", items:[
     {id:"tallerPrograma", label:"Programa de taller", icon:iconWrench()},
-    {id:"fabricacion", label:"Fabricación: APL / PCL", icon:iconBoxes()},
+    ...(fab ? [{id:"fabricacion", label:"Fabricación: APL / PCL", icon:iconBoxes()}] : []),
     {id:"protocolos", label:"Protocolos FAT / SAT", icon:iconCheck()},
     {id:"personal", label:"Personal", icon:iconUsers()},
     {id:"costosMO", label:"Horas y costos de personal", icon:iconCoin(), roles: ROLES_COSTOS_MO},

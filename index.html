@@ -968,7 +968,7 @@ table { min-width: 560px; }
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.48.0";
+const APP_VERSION = "3.49.0";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18042,6 +18042,354 @@ function renderCartaGantt() {
 function cgRefrescar() { return cgApp.refrescar(); }
 function cgDesmontar() { cgApp.desmontar(); }
 
+/* =====================================================================
+   FABRICACIÓN · APL / PCL + OPTIMIZACIÓN DE CORTES DE PERFILES
+   Productos tipo (mesa, marco, etc.) con sus perfiles y accesorios por
+   unidad. Al pedir N unidades se calculan: la PCL (Profile Cutting List,
+   con el plan de corte barra por barra) y la APL (Accessories Picking
+   List). Los retazos quedan enumerados (R-0001…) y cada uno se marca
+   «Guardar» o «Descartar». Todo vive en su propio nodo /fabricacion.
+   Sin precios: los montos no pasan por este módulo.
+   ===================================================================== */
+const fabRef = database.ref('fabricacion');
+const FAB_CFG_DEF = { barraMm: 6000, sierraMm: 5, retazoMinMm: 300, contRetazo: 0 };
+let FAB = { productos: {}, ordenes: {}, retazos: {}, cfg: Object.assign({}, FAB_CFG_DEF), listo: false, error: "" };
+let fabVista = "ordenes", fabOrdenSel = null, fabFiltroRetazo = "guardado", fabEscucha = false;
+const ROLES_FAB = ["Jefe de Proyecto","Jefe de Taller","Jefe de Producción","Diseñador Eléctrico","Jefe de Servicios Eléctricos"];
+function puedeEditarFab() { return esAdministrador() || ROLES_FAB.includes(DB.role); }
+function _fabArr(x) { return Array.isArray(x) ? x.filter(Boolean) : Object.values(x || {}).filter(Boolean); }
+function _fabLimpio(o) { return JSON.parse(JSON.stringify(o)); }
+function _fabNum(n, d) { return Number(n).toLocaleString('es-CL', { maximumFractionDigits: d == null ? 0 : d }); }
+
+/* ---------- Optimizador 1D (barra de largo fijo, sierra, retazos) ---------- */
+function fabOptimizar(piezas, retazos, opt) {
+  const barra = Number(opt.barraMm) || 6000, k = Number(opt.sierraMm) || 0;
+  const errores = [], lista = [];
+  (piezas || []).forEach(p => {
+    const L = Number(p.largo), n = Math.round(Number(p.cant));
+    if (!(L > 0) || !(n > 0)) return;
+    if (L > barra) { errores.push("Una pieza de " + L + " mm no cabe en una barra de " + barra + " mm."); return; }
+    for (let i = 0; i < n; i++) lista.push(L);
+  });
+  lista.sort((a, b) => b - a);
+  const cabe = (rem, L) => (L + k <= rem) || L === rem;
+  const gasto = (rem, L) => (L === rem ? rem : L + k);
+  const libres = (retazos || []).filter(r => Number(r.largo) > 0).map(r => ({ id: r.id, largo: Number(r.largo) })).sort((a, b) => a.largo - b.largo);
+  const bins = [];
+  lista.forEach(L => {
+    let mejor = null;
+    bins.forEach(b => { if (cabe(b.rem, L) && (!mejor || b.rem < mejor.rem)) mejor = b; });
+    if (!mejor) {
+      const i = libres.findIndex(r => cabe(r.largo, L));
+      if (i >= 0) { const r = libres.splice(i, 1)[0]; mejor = { tipo: "retazo", origenId: r.id, base: r.largo, rem: r.largo, cortes: [] }; }
+      else mejor = { tipo: "nueva", origenId: "", base: barra, rem: barra, cortes: [] };
+      bins.push(mejor);
+    }
+    mejor.rem -= gasto(mejor.rem, L);
+    mejor.cortes.push(L);
+  });
+  const barras = bins.map(b => ({ tipo: b.tipo, origenId: b.origenId, base: b.base, cortes: b.cortes, sobrante: Math.max(0, Math.round(b.rem)) }));
+  const nuevas = barras.filter(b => b.tipo === "nueva").length;
+  const piezasMm = lista.reduce((s, x) => s + x, 0);
+  const baseMm = barras.reduce((s, b) => s + b.base, 0);
+  return { barras, errores, barrasNuevas: nuevas, metrosNuevos: nuevas * barra / 1000, metrosPiezas: piezasMm / 1000,
+           aprovechamiento: baseMm ? piezasMm / baseMm : 0 };
+}
+
+/* ---------- Producto tipo ⇄ texto (pegar desde Excel) ---------- */
+function fabParseLineas(txt, tipo) {
+  const out = [];
+  String(txt || "").split(/\r?\n/).forEach(l => {
+    if (!l.trim()) return;
+    const c = l.split(/\t|;/).map(s => s.trim());
+    if (tipo === "perfil") { const largo = Number(String(c[2]).replace(",", ".")), cant = Number(String(c[3]).replace(",", "."));
+      if (c[0] && largo > 0 && cant > 0) out.push({ sku: c[0], desc: c[1] || "", largo, cant }); }
+    else { const cant = Number(String(c[2]).replace(",", "."));
+      if (c[0] && cant > 0) out.push({ sku: c[0], desc: c[1] || "", cant, unidad: c[3] || "pc" }); }
+  });
+  return out;
+}
+function fabLineasTxt(arr, tipo) {
+  return _fabArr(arr).map(x => tipo === "perfil" ? [x.sku, x.desc, x.largo, x.cant].join("\t") : [x.sku, x.desc, x.cant, x.unidad || "pc"].join("\t")).join("\n");
+}
+function fabMetrosPack(prod) {
+  const m = {}; _fabArr(prod.perfiles).forEach(p => { m[p.sku] = (m[p.sku] || 0) + p.largo * p.cant / 1000; });
+  return m;
+}
+
+/* ---------- Cálculo de una orden ---------- */
+function fabCalcular(o) {
+  const prod = FAB.productos[o.productoId], cant = Number(o.cantidad) || 1;
+  const cfg = FAB.cfg;
+  const grupos = {}, acc = {};
+  if (prod) {
+    _fabArr(prod.perfiles).forEach(p => { const g = grupos[p.sku] = grupos[p.sku] || { sku: p.sku, desc: p.desc, piezas: {} }; g.piezas[p.largo] = (g.piezas[p.largo] || 0) + p.cant * cant; });
+    _fabArr(prod.accesorios).forEach(a => { const g = acc[a.sku] = acc[a.sku] || { sku: a.sku, desc: a.desc, cant: 0, unidad: a.unidad || "pc" }; g.cant += a.cant * cant; });
+  }
+  const disp = o.usarRetazos === false ? [] : Object.values(FAB.retazos).filter(r => r.estado === "guardado");
+  const errores = [], perfiles = [];
+  Object.values(grupos).forEach(g => {
+    const piezas = Object.keys(g.piezas).map(L => ({ largo: Number(L), cant: g.piezas[L] }));
+    const r = fabOptimizar(piezas, disp.filter(x => x.sku === g.sku), cfg);
+    r.errores.forEach(e => errores.push(g.sku + ": " + e));
+    perfiles.push({ sku: g.sku, desc: g.desc, resumen: { barrasNuevas: r.barrasNuevas, metrosNuevos: r.metrosNuevos, metrosPiezas: r.metrosPiezas, aprovechamiento: r.aprovechamiento },
+      piezas: piezas.sort((a, b) => b.largo - a.largo),
+      barras: r.barras.map(b => Object.assign({}, b, { decision: b.sobrante >= cfg.retazoMinMm ? "guardar" : "descartar" })) });
+  });
+  o.resultado = { perfiles, accesorios: Object.values(acc), errores };
+  return o.resultado;
+}
+function fabNumeros(o) {
+  const cod = String(o.proyecto || "").replace(/^CL/i, "").trim() || "000-00", sis = (o.sistema || "MAS").trim().toUpperCase(), rev = (o.rev || "A").trim().toUpperCase();
+  o.nroPCL = "PCL" + cod + "-" + sis + "-" + rev; o.nroAPL = "APL" + cod + "-" + sis + "-" + rev;
+}
+
+/* ---------- Carga y escucha del nodo ---------- */
+function fabNormalizar(v) {
+  v = v || {};
+  FAB.productos = {}; FAB.ordenes = {}; FAB.retazos = {};
+  Object.keys(v.productos || {}).forEach(id => { const p = v.productos[id]; if (p) FAB.productos[id] = Object.assign({}, p, { id, perfiles: _fabArr(p.perfiles), accesorios: _fabArr(p.accesorios) }); });
+  Object.keys(v.retazos || {}).forEach(id => { if (v.retazos[id]) FAB.retazos[id] = Object.assign({}, v.retazos[id], { id }); });
+  Object.keys(v.ordenes || {}).forEach(id => { const o = v.ordenes[id]; if (!o) return;
+    const r = o.resultado || { perfiles: [], accesorios: [], errores: [] };
+    FAB.ordenes[id] = Object.assign({}, o, { id, resultado: { errores: _fabArr(r.errores), accesorios: _fabArr(r.accesorios),
+      perfiles: _fabArr(r.perfiles).map(g => Object.assign({}, g, { piezas: _fabArr(g.piezas), barras: _fabArr(g.barras).map(b => Object.assign({}, b, { cortes: _fabArr(b.cortes) })) })) } }); });
+  FAB.cfg = Object.assign({}, FAB_CFG_DEF, v.cfg || {});
+}
+function fabIniciar() {
+  if (fabEscucha) return; fabEscucha = true;
+  fabRef.on('value', snap => {
+    fabNormalizar(snap.val()); FAB.listo = true; FAB.error = "";
+    if (currentPage === "fabricacion" && !modalAbierto) renderAll();
+  }, err => { FAB.error = err && err.message ? err.message : "sin permiso"; FAB.listo = true; fabEscucha = false;
+    if (currentPage === "fabricacion") renderAll(); });
+}
+async function fabReservar(clave, k) {
+  try { const r = await fabRef.child('cfg/' + clave).transaction(v => (Number(v) || 0) + k); if (r && r.snapshot && r.snapshot.val() != null) return Number(r.snapshot.val()); } catch (e) {}
+  FAB.cfg[clave] = (Number(FAB.cfg[clave]) || 0) + k; return FAB.cfg[clave];
+}
+
+/* ---------- Acciones ---------- */
+function fabSoloEditores() { if (!puedeEditarFab()) { toast("Tu rol solo puede ver Fabricación.", "danger"); return false; } return true; }
+async function fabGuardarCfg() {
+  if (!fabSoloEditores()) return;
+  const g = id => Number(document.getElementById(id).value);
+  const cfg = { barraMm: g("fabCfgBarra"), sierraMm: g("fabCfgSierra"), retazoMinMm: g("fabCfgMin") };
+  if (!(cfg.barraMm > 0) || cfg.sierraMm < 0 || cfg.retazoMinMm < 0) { toast("Revisa los valores: deben ser números válidos.", "danger"); return; }
+  Object.assign(FAB.cfg, cfg);
+  try { await fabRef.child('cfg').update(cfg); toast("Parámetros guardados.", "ok"); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  renderAll();
+}
+function fabModalProducto(id) {
+  if (!fabSoloEditores()) return;
+  const p = id ? FAB.productos[id] : { nombre: "", skuPack: "", perfiles: [], accesorios: [] };
+  openModal(`<h3 style="margin-top:0">${id ? "Editar" : "Nuevo"} producto tipo</h3>
+    <label class="field-label">Nombre</label><input type="text" id="fpNombre" value="${escaparHtml(p.nombre)}" placeholder="Ej: Mesa de trabajo PG40 1200x700">
+    <label class="field-label">SKU del pack en Bsale (opcional)</label><input type="text" id="fpPack" value="${escaparHtml(p.skuPack || "")}" placeholder="Ej: CL455-01-01">
+    <label class="field-label">Perfiles por unidad — una línea por largo: SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas</label>
+    <textarea id="fpPerfiles" rows="7" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
+    <label class="field-label">Accesorios por unidad: SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad</label>
+    <textarea id="fpAcc" rows="7" style="width:100%;font-family:monospace;font-size:12px" placeholder="3.21.40.4040.STD&#9;Escuadra de fundición&#9;46&#9;set">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
+    <div class="hint">Se puede pegar directo desde Excel (columnas separadas por tabulación).</div>
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarProducto('${id || ""}')">Guardar</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 760);
+}
+async function fabGuardarProducto(id) {
+  if (!fabSoloEditores()) return;
+  const nombre = document.getElementById("fpNombre").value.trim();
+  const perfiles = fabParseLineas(document.getElementById("fpPerfiles").value, "perfil"), accesorios = fabParseLineas(document.getElementById("fpAcc").value, "acc");
+  if (!nombre) { toast("Indica el nombre del producto.", "danger"); return; }
+  if (!perfiles.length && !accesorios.length) { toast("Agrega al menos un perfil o un accesorio.", "danger"); return; }
+  id = id || ("p" + Date.now().toString(36));
+  const prod = { id, nombre, skuPack: document.getElementById("fpPack").value.trim(), perfiles, accesorios };
+  FAB.productos[id] = prod;
+  try { await fabRef.child('productos/' + id).set(_fabLimpio(prod)); toast("Producto guardado.", "ok"); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  closeModal(); renderAll();
+}
+async function fabEliminarProducto(id) {
+  if (!fabSoloEditores() || !confirm("¿Eliminar este producto tipo? Las órdenes ya calculadas no cambian.")) return;
+  delete FAB.productos[id]; try { await fabRef.child('productos/' + id).remove(); auditar("Producto tipo eliminado", "fabricacion/productos/" + id, id); } catch (e) {}
+  renderAll();
+}
+async function fabCargarEjemplo() {
+  if (!fabSoloEditores()) return;
+  const id = "p" + Date.now().toString(36);
+  const prod = { id, nombre: "Mesa de trabajo PG40 (ejemplo)", skuPack: "",
+    perfiles: [ { sku: "1.11.40.040080.06H", desc: "Perfil de Aluminio PG40 40x80 6 slots Heavy", largo: 660, cant: 4 }, { sku: "1.11.40.040080.06H", desc: "Perfil de Aluminio PG40 40x80 6 slots Heavy", largo: 588, cant: 4 },
+      { sku: "1.11.40.040080.06H", desc: "Perfil de Aluminio PG40 40x80 6 slots Heavy", largo: 440, cant: 4 }, { sku: "1.11.40.040080.06H", desc: "Perfil de Aluminio PG40 40x80 6 slots Heavy", largo: 190, cant: 2 },
+      { sku: "1.11.40.040040.04", desc: "Perfil de Aluminio PG40 40x40 4 slots", largo: 660, cant: 1 }, { sku: "1.11.40.040040.04", desc: "Perfil de Aluminio PG40 40x40 4 slots", largo: 440, cant: 2 },
+      { sku: "1.11.40.040040.04", desc: "Perfil de Aluminio PG40 40x40 4 slots", largo: 90, cant: 2 } ],
+    accesorios: [ { sku: "3.21.40.4040.STD", desc: "Escuadra de fundición-PG40-40x40 (set D)", cant: 46, unidad: "set" }, { sku: "3.21.40.4080.STF", desc: "Escuadra de fundición-PG40-40x80 (set F)", cant: 8, unidad: "set" },
+      { sku: "2.21.10.M4", desc: "Tuerca tipo T-10-M4", cant: 8, unidad: "pc" }, { sku: "5.41.100.M12B", desc: "Rueda Giratoria-Perno Roscado-Freno Φ100", cant: 4, unidad: "pc" } ] };
+  FAB.productos[id] = prod;
+  try { await fabRef.child('productos/' + id).set(_fabLimpio(prod)); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  renderAll();
+}
+function fabModalOrden() {
+  if (!fabSoloEditores()) return;
+  const prods = Object.values(FAB.productos);
+  if (!prods.length) { toast("Primero crea un producto tipo.", "danger"); fabVista = "productos"; renderAll(); return; }
+  openModal(`<h3 style="margin-top:0">Nueva orden de fabricación</h3>
+    <label class="field-label">Proyecto (código)</label><input type="text" id="foProy" list="foProyLista" placeholder="Ej: CL455-01"><datalist id="foProyLista">${DB.proyectos.map(p => `<option value="${escaparHtml(p.codigo)}">`).join("")}</datalist>
+    <div class="flex-gap"><div style="flex:1"><label class="field-label">Sistema</label><input type="text" id="foSis" value="MAS"></div><div style="flex:1"><label class="field-label">Revisión</label><input type="text" id="foRev" value="A"></div></div>
+    <label class="field-label">Cliente</label><input type="text" id="foCli" placeholder="Cliente">
+    <label class="field-label">Referencia</label><input type="text" id="foRef" placeholder="Ej: Mesa de trabajo PG40">
+    <div class="flex-gap"><div style="flex:2"><label class="field-label">Producto tipo</label><select id="foProd">${prods.map(p => `<option value="${p.id}">${escaparHtml(p.nombre)}</option>`).join("")}</select></div>
+      <div style="flex:1"><label class="field-label">Cantidad</label><input type="number" id="foCant" value="1" min="1" step="1"></div></div>
+    <label style="display:block;margin-top:8px"><input type="checkbox" id="foRetazos" checked> Usar retazos guardados</label>
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabCrearOrden()">Calcular</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 560);
+}
+async function fabCrearOrden() {
+  if (!fabSoloEditores()) return;
+  const v = id => document.getElementById(id).value.trim();
+  const cant = Math.round(Number(v("foCant")));
+  if (!v("foProy")) { toast("Indica el código del proyecto.", "danger"); return; }
+  if (!(cant > 0)) { toast("La cantidad debe ser mayor a 0.", "danger"); return; }
+  const id = "o" + Date.now().toString(36);
+  const o = { id, proyecto: v("foProy").toUpperCase(), sistema: v("foSis") || "MAS", rev: v("foRev") || "A", cliente: v("foCli"), referencia: v("foRef"),
+    productoId: v("foProd"), cantidad: cant, usarRetazos: document.getElementById("foRetazos").checked, estado: "calculada", fecha: hoyISO(), creadoPor: DB.usuario || "" };
+  fabNumeros(o); fabCalcular(o); FAB.ordenes[id] = o; fabOrdenSel = id;
+  try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  closeModal(); renderAll();
+}
+async function fabRecalcular(id) {
+  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado === "confirmada") return;
+  fabNumeros(o); fabCalcular(o);
+  try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); } catch (e) {}
+  renderAll();
+}
+async function fabDecision(gi, bi, val) {
+  const o = FAB.ordenes[fabOrdenSel]; if (!o || !fabSoloEditores()) return;
+  const b = o.resultado.perfiles[gi].barras[bi]; b.decision = val;
+  const updates = {}; updates['ordenes/' + o.id + '/resultado/perfiles/' + gi + '/barras/' + bi + '/decision'] = val;
+  if (o.estado === "confirmada" && b.retazoNuevo && FAB.retazos[b.retazoNuevo]) { const est = val === "guardar" ? "guardado" : "descartado"; FAB.retazos[b.retazoNuevo].estado = est; updates['retazos/' + b.retazoNuevo + '/estado'] = est; }
+  try { await fabRef.update(updates); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+}
+async function fabEstadoRetazo(id, val) {
+  const r = FAB.retazos[id]; if (!r || !fabSoloEditores() || r.estado === "usado") return;
+  r.estado = val; try { await fabRef.child('retazos/' + id + '/estado').set(val); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  renderAll();
+}
+async function fabConfirmar(id) {
+  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado === "confirmada") return;
+  const res = o.resultado;
+  if (res.errores.length) { toast("Hay piezas que no caben en la barra: corrige el producto antes de confirmar.", "danger"); return; }
+  for (const g of res.perfiles) for (const b of g.barras) if (b.tipo === "retazo" && (!FAB.retazos[b.origenId] || FAB.retazos[b.origenId].estado !== "guardado")) {
+    toast("El retazo " + b.origenId + " ya no está disponible. Recalcula la orden.", "danger"); return; }
+  if (!confirm("¿Confirmar la orden " + o.nroPCL + "? Se enumeran los retazos nuevos y se marcan como usados los retazos consumidos.")) return;
+  const sobras = []; res.perfiles.forEach((g, gi) => g.barras.forEach((b, bi) => { if (b.sobrante > 0) sobras.push([gi, bi]); }));
+  const n = sobras.length ? await fabReservar('contRetazo', sobras.length) : (Number(FAB.cfg.contRetazo) || 0);
+  const upd = {};
+  sobras.forEach(([gi, bi], i) => {
+    const g = res.perfiles[gi], b = g.barras[bi], rid = "R-" + String(n - sobras.length + 1 + i).padStart(4, "0");
+    b.retazoNuevo = rid;
+    const r = { id: rid, sku: g.sku, desc: g.desc, largo: b.sobrante, origen: o.id, pcl: o.nroPCL, fecha: hoyISO(), estado: b.decision === "guardar" ? "guardado" : "descartado" };
+    FAB.retazos[rid] = r; upd['retazos/' + rid] = r;
+  });
+  res.perfiles.forEach(g => g.barras.forEach(b => { if (b.tipo === "retazo") { FAB.retazos[b.origenId].estado = "usado"; FAB.retazos[b.origenId].usadoEn = o.nroPCL; upd['retazos/' + b.origenId + '/estado'] = "usado"; upd['retazos/' + b.origenId + '/usadoEn'] = o.nroPCL; } }));
+  o.estado = "confirmada"; o.confirmadaPor = DB.usuario || ""; o.fechaConfirmacion = hoyISO();
+  upd['ordenes/' + id] = _fabLimpio(o); upd['cfg/contRetazo'] = Number(FAB.cfg.contRetazo) || n;
+  try { await fabRef.update(_fabLimpio(upd)); auditar("Orden de fabricación confirmada", "fabricacion/ordenes/" + id, o.nroPCL + " · " + sobras.length + " retazos"); toast("Orden confirmada: " + o.nroPCL, "ok"); }
+  catch (e) { toast("No se pudo confirmar: " + e.message, "danger"); }
+  renderAll();
+}
+async function fabEliminarOrden(id) {
+  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o) return;
+  if (o.estado === "confirmada") { toast("Una orden confirmada no se elimina: ya generó retazos.", "danger"); return; }
+  if (!confirm("¿Eliminar este borrador?")) return;
+  delete FAB.ordenes[id]; fabOrdenSel = null; try { await fabRef.child('ordenes/' + id).remove(); } catch (e) {}
+  renderAll();
+}
+
+/* ---------- Exportación (Excel / PDF), mismo formato que el libro actual ---------- */
+function fabAoa(o) {
+  const res = o.resultado, cab = (titulo, nro) => [[titulo], ["Nº", nro, "FECHA", o.fecha, "REV", o.rev, "PROYECTO", o.proyecto, "SISTEMA", o.sistema], ["CLIENTE:", o.cliente, "REFERENCIA:", o.referencia], []];
+  const pcl = cab("PROFILE CUTTING LIST", o.nroPCL); pcl.push(["ITEM", "DESCRIPCION", "LARGO (mm)", "PIEZAS", "BARRAS NUEVAS"]);
+  res.perfiles.forEach(g => { g.piezas.forEach((p, i) => pcl.push([i === 0 ? g.sku : "", i === 0 ? g.desc : "", p.largo, p.cant, i === 0 ? g.resumen.barrasNuevas : ""])); pcl.push(["Total " + g.sku, "", "", g.piezas.reduce((s, p) => s + p.cant, 0), g.resumen.barrasNuevas]); pcl.push([]); });
+  const plan = cab("PLAN DE CORTE (barra " + FAB.cfg.barraMm + " mm, sierra " + FAB.cfg.sierraMm + " mm)", o.nroPCL); plan.push(["ITEM", "BARRA", "ORIGEN", "CORTES (mm)", "SOBRANTE (mm)", "RETAZO", "DECISIÓN"]);
+  res.perfiles.forEach(g => g.barras.forEach((b, i) => plan.push([g.sku, i + 1, b.tipo === "retazo" ? "Retazo " + b.origenId + " (" + b.base + ")" : "Barra nueva " + b.base, b.cortes.join(" + "), b.sobrante, b.retazoNuevo || "", b.sobrante > 0 ? (b.decision === "guardar" ? "Guardar" : "Descartar") : ""])));
+  const apl = cab("ACCESSORIES PICKING LIST", o.nroAPL); apl.push(["ITEM", "DESCRIPCION", "CANT TOTAL", "UNIDAD", "COMENTARIOS"]);
+  res.accesorios.forEach(a => apl.push([a.sku, a.desc, a.cant, a.unidad, ""]));
+  return { PCL: pcl, Plan: plan, APL: apl };
+}
+async function fabExcel(id) {
+  const o = FAB.ordenes[id]; if (!o) return;
+  if (!(await asegurarXLSX())) { toast("No se pudo cargar el generador de Excel.", "danger"); return; }
+  const a = fabAoa(o), wb = XLSX.utils.book_new();
+  Object.keys(a).forEach(n => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a[n]), n));
+  XLSX.writeFile(wb, o.nroPCL.replace(/^PCL/, "PCL_APL_") + ".xlsx"); toast("Excel descargado.", "ok");
+}
+async function fabPDF(id) {
+  const o = FAB.ordenes[id]; if (!o) return;
+  if (!(await asegurarPDF())) { toast("No se pudo cargar el generador de PDF.", "danger"); return; }
+  const a = fabAoa(o), doc = new window.jspdf.jsPDF({ orientation: "landscape" });
+  [["PCL", "PROFILE CUTTING LIST — " + o.nroPCL], ["Plan", "PLAN DE CORTE — " + o.nroPCL], ["APL", "ACCESSORIES PICKING LIST — " + o.nroAPL]].forEach(([k, t], i) => {
+    if (i) doc.addPage(); doc.setFontSize(13); doc.text(t, 14, 16); doc.setFontSize(9);
+    doc.text(`Proyecto ${o.proyecto}  ·  Sistema ${o.sistema}  ·  Rev ${o.rev}  ·  ${o.fecha}  ·  Cliente: ${o.cliente || "—"}  ·  ${o.referencia || ""}`, 14, 23);
+    const filas = a[k].slice(5).filter(r => r.length);
+    doc.autoTable({ startY: 28, head: [filas[0]], body: filas.slice(1).map(r => r.map(x => String(x == null ? "" : x))), styles: { fontSize: 8 } });
+  });
+  doc.save(o.nroPCL.replace(/^PCL/, "PCL_APL_") + ".pdf"); toast("PDF descargado.", "ok");
+}
+
+/* ---------- Pantalla ---------- */
+function fabHtmlOrden(o) {
+  const res = o.resultado, ed = puedeEditarFab(), conf = o.estado === "confirmada";
+  let tot = { nuevas: 0, m: 0, piezas: 0 }; res.perfiles.forEach(g => { tot.nuevas += g.resumen.barrasNuevas; tot.m += g.resumen.metrosNuevos; tot.piezas += g.resumen.metrosPiezas; });
+  const real = tot.m, estimado = tot.piezas * 1.12;
+  const perfiles = res.perfiles.map((g, gi) => `
+    <div class="card" style="margin-bottom:10px"><b>${escaparHtml(g.sku)}</b> · ${escaparHtml(g.desc)}
+      <div class="hint">Piezas: ${g.piezas.map(p => p.cant + " × " + p.largo + " mm").join(" · ")} — barras nuevas: <b>${g.resumen.barrasNuevas}</b> (${_fabNum(g.resumen.metrosNuevos, 1)} m) · aprovechamiento ${_fabNum(g.resumen.aprovechamiento * 100)} %</div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Barra</th><th>Origen</th><th>Cortes (mm)</th><th>Sobrante (mm)</th><th>Retazo</th><th>Decisión</th></tr></thead><tbody>
+      ${g.barras.map((b, bi) => `<tr><td>${bi + 1}</td><td>${b.tipo === "retazo" ? "Retazo " + escaparHtml(b.origenId) + " (" + b.base + ")" : "Barra nueva " + b.base}</td><td>${b.cortes.join(" + ")}</td><td>${b.sobrante}</td>
+        <td>${b.retazoNuevo ? escaparHtml(b.retazoNuevo) : (b.sobrante > 0 ? "—" : "")}</td>
+        <td>${b.sobrante > 0 ? `<select ${ed ? "" : "disabled"} onchange="fabDecision(${gi},${bi},this.value)"><option value="guardar" ${b.decision === "guardar" ? "selected" : ""}>Guardar</option><option value="descartar" ${b.decision !== "guardar" ? "selected" : ""}>Descartar</option></select>` : "Sin sobrante"}</td></tr>`).join("")}
+      </tbody></table></div></div>`).join("");
+  const acc = `<div class="card"><b>APL · ${escaparHtml(o.nroAPL)}</b> — accesorios para el armado<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Descripción</th><th style="text-align:right">Cant. total</th><th>Unidad</th></tr></thead><tbody>
+    ${res.accesorios.map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin accesorios.</td></tr>'}</tbody></table></div></div>`;
+  return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
+    <div class="flex-gap"><button class="btn" onclick="fabOrdenSel=null;renderAll()">‹ Volver</button>
+    <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button>
+    ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
+    ${res.errores.length ? `<div class="card" style="border-color:#c0392b"><b>⚠ Revisar</b><div class="hint">${res.errores.map(escaparHtml).join("<br>")}</div></div>` : ""}
+    <div class="card" style="margin-bottom:10px"><b>Resumen</b><div class="hint">Barras nuevas de ${FAB.cfg.barraMm / 1000} m: <b>${tot.nuevas}</b> (${_fabNum(tot.m, 1)} m) · piezas cortadas ${_fabNum(tot.piezas, 2)} m · con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m, el consumo real de barras es ${_fabNum(real, 1)} m.</div></div>
+    <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
+}
+function renderFabricacion() {
+  fabIniciar();
+  const ed = puedeEditarFab();
+  let cuerpo = "";
+  if (FAB.error) cuerpo = `<div class="card" style="border-color:#c0392b"><b>⚠ Sin acceso a /fabricacion</b><div class="hint">Falta publicar las reglas de Firebase del módulo (archivo docs/reglas-fabricacion.json). Detalle: ${escaparHtml(FAB.error)}</div></div>`;
+  else if (!FAB.listo) cuerpo = '<div class="hint">Cargando…</div>';
+  else if (fabOrdenSel && FAB.ordenes[fabOrdenSel]) return fabHtmlOrden(FAB.ordenes[fabOrdenSel]);
+  else if (fabVista === "productos") {
+    const ps = Object.values(FAB.productos);
+    cuerpo = (ed ? `<div class="flex-gap" style="margin-bottom:10px"><button class="btn btn-primary" onclick="fabModalProducto('')">+ Nuevo producto tipo</button>${ps.length ? "" : '<button class="btn" onclick="fabCargarEjemplo()">Cargar ejemplo (mesa de trabajo)</button>'}</div>` : "") +
+      (ps.map(p => { const m = fabMetrosPack(p); return `<div class="card" style="margin-bottom:10px"><div class="flex-between"><b>${escaparHtml(p.nombre)}</b>${ed ? `<span><button class="btn btn-sm" onclick="fabModalProducto('${p.id}')">Editar</button> <button class="btn btn-sm btn-danger" onclick="fabEliminarProducto('${p.id}')">Eliminar</button></span>` : ""}</div>
+        <div class="hint">${p.perfiles.length} líneas de perfil · ${p.accesorios.length} accesorios${p.skuPack ? " · pack Bsale " + escaparHtml(p.skuPack) : ""}</div>
+        <div class="hint">Metros por unidad (para el pack): ${Object.keys(m).map(s => escaparHtml(s) + " " + _fabNum(m[s], 3) + " m").join(" · ") || "—"}</div></div>`; }).join("") || '<div class="empty-state card">Aún no hay productos tipo.</div>');
+  } else if (fabVista === "retazos") {
+    const rs = Object.values(FAB.retazos).filter(r => fabFiltroRetazo === "todos" || r.estado === fabFiltroRetazo).sort((a, b) => a.id < b.id ? -1 : 1);
+    cuerpo = `<div class="flex-gap" style="margin-bottom:10px"><label>Mostrar <select onchange="fabFiltroRetazo=this.value;renderAll()">${["guardado", "descartado", "usado", "todos"].map(e => `<option value="${e}" ${fabFiltroRetazo === e ? "selected" : ""}>${e}</option>`).join("")}</select></label></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nº</th><th>Perfil</th><th>Largo (mm)</th><th>Origen</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
+      ${rs.map(r => `<tr><td><b>${escaparHtml(r.id)}</b></td><td>${escaparHtml(r.sku)}<div class="hint">${escaparHtml(r.desc || "")}</div></td><td>${r.largo}</td><td>${escaparHtml(r.pcl || "")}</td><td>${escaparHtml(r.fecha || "")}</td>
+      <td>${r.estado === "usado" ? "Usado en " + escaparHtml(r.usadoEn || "") : `<select ${ed ? "" : "disabled"} onchange="fabEstadoRetazo('${r.id}',this.value)"><option value="guardado" ${r.estado === "guardado" ? "selected" : ""}>Guardado</option><option value="descartado" ${r.estado === "descartado" ? "selected" : ""}>Descartado</option></select>`}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">No hay retazos con este filtro.</td></tr>'}</tbody></table></div>`;
+  } else if (fabVista === "parametros") {
+    cuerpo = `<div class="card" style="max-width:460px"><label class="field-label">Largo de barra (mm)</label><input type="number" id="fabCfgBarra" value="${FAB.cfg.barraMm}" ${ed ? "" : "disabled"}>
+      <label class="field-label">Espesor de sierra (mm)</label><input type="number" id="fabCfgSierra" value="${FAB.cfg.sierraMm}" ${ed ? "" : "disabled"}>
+      <label class="field-label">Retazo mínimo que se sugiere guardar (mm)</label><input type="number" id="fabCfgMin" value="${FAB.cfg.retazoMinMm}" ${ed ? "" : "disabled"}>
+      <div class="hint">Todos los sobrantes se enumeran; los menores al mínimo parten marcados «Descartar», pero se puede cambiar uno por uno.</div>
+      ${ed ? '<button class="btn btn-primary" style="margin-top:10px" onclick="fabGuardarCfg()">Guardar</button>' : ""}</div>`;
+  } else {
+    const os = Object.values(FAB.ordenes).sort((a, b) => (b.fecha || "") < (a.fecha || "") ? -1 : 1);
+    cuerpo = (ed ? '<div style="margin-bottom:10px"><button class="btn btn-primary" onclick="fabModalOrden()">+ Nueva orden</button></div>' : "") +
+      `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>PCL</th><th>APL</th><th>Proyecto</th><th>Producto</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>
+      ${os.map(o => `<tr style="cursor:pointer" onclick="fabOrdenSel='${o.id}';renderAll()"><td><b>${escaparHtml(o.nroPCL)}</b></td><td>${escaparHtml(o.nroAPL)}</td><td>${escaparHtml(o.proyecto)}</td><td>${o.cantidad} × ${escaparHtml((FAB.productos[o.productoId] || {}).nombre || "—")}</td><td>${o.estado === "confirmada" ? "✔ Confirmada" : "Borrador"}</td><td>${escaparHtml(o.fecha || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">Aún no hay órdenes.</td></tr>'}</tbody></table></div>`;
+  }
+  const tab = (id, t) => `<button class="btn btn-sm ${fabVista === id ? "btn-primary" : ""}" onclick="fabVista='${id}';fabOrdenSel=null;renderAll()">${t}</button>`;
+  return `<div class="page-head"><div><h1>Fabricación · APL / PCL</h1><div class="page-desc">Se calcula el plan de corte de perfiles (barra de ${FAB.cfg.barraMm / 1000} m, sierra ${FAB.cfg.sierraMm} mm) y el listado de accesorios; los retazos quedan enumerados.</div></div></div>
+    <div class="flex-gap" style="margin-bottom:12px">${tab("ordenes", "Órdenes")}${tab("productos", "Productos tipo")}${tab("retazos", "Retazos")}${tab("parametros", "Parámetros")}</div>${cuerpo}`;
+}
+
 // ================================================================
 // 8. SHELL Y NAVEGACIÓN
 // ================================================================
@@ -18098,6 +18446,7 @@ function NAV_ACTUAL() {
   ]};
   const taller = {group:"🛠 Taller, calidad y equipo", items:[
     {id:"tallerPrograma", label:"Programa de taller", icon:iconWrench()},
+    {id:"fabricacion", label:"Fabricación: APL / PCL", icon:iconBoxes()},
     {id:"protocolos", label:"Protocolos FAT / SAT", icon:iconCheck()},
     {id:"personal", label:"Personal", icon:iconUsers()},
     {id:"costosMO", label:"Horas y costos de personal", icon:iconCoin(), roles: ROLES_COSTOS_MO},
@@ -18313,7 +18662,7 @@ function renderAll() {
     presupuesto: renderPresupuesto, bodega: renderBodega, reporteMateriales: renderReporteMateriales, comprasDirectas: renderComprasDirectas, punch: renderPunch, requerimientos: renderRequerimientos, galeria: renderGaleria, cuadroCarga: renderCuadroCarga,
     recepciones: renderRecepciones, resumenOC: renderResumenOC, panol: renderPanol, acuerdos: renderAcuerdos, informesAdmin: renderInformesAdmin, protocolos: renderProtocolos, finSemana: renderFinSemana, kickoff: renderKickoff, tallerPrograma: renderTallerPrograma,
     fabricacion: renderFabricacion, terminados: renderTerminados, costosMO: renderCostosMO, costosProyecto: renderCostosProyecto, adicionales: renderAdicionales, comprasFlujo: renderComprasFlujo, horasExtra: renderHorasExtra, stockProc: renderStockProc,
-    reaperturas: renderReaperturas, cartaGantt: renderCartaGantt, copiloto: renderCopiloto, auditoria: renderAuditoria, actividad: renderActividad, respaldos: renderRespaldos,
+    reaperturas: renderReaperturas, cartaGantt: renderCartaGantt, fabricacion: renderFabricacion, copiloto: renderCopiloto, auditoria: renderAuditoria, actividad: renderActividad, respaldos: renderRespaldos,
   };
   const target = document.getElementById("page-"+currentPage);
   if (target && renderers[currentPage]) {

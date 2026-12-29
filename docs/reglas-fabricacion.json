@@ -1,0 +1,6 @@
+{
+  "fabricacion": {
+    ".read": "auth != null",
+    ".write": "auth != null && (root.child('roles/' + auth.uid + '/rol').val() === 'Administrador' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Proyecto' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Taller' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Producción' || root.child('roles/' + auth.uid + '/rol').val() === 'Diseñador Eléctrico' || root.child('roles/' + auth.uid + '/rol').val() === 'Jefe de Servicios Eléctricos')"
+  }
+}

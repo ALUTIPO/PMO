@@ -1117,7 +1117,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.50.3";
+const APP_VERSION = "3.51.0";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18336,7 +18336,7 @@ function fabNormalizar(v) {
   Object.keys(v.retazos || {}).forEach(id => { if (v.retazos[id]) FAB.retazos[id] = Object.assign({}, v.retazos[id], { id }); });
   Object.keys(v.ordenes || {}).forEach(id => { const o = v.ordenes[id]; if (!o) return;
     const r = o.resultado || { perfiles: [], accesorios: [], errores: [] };
-    FAB.ordenes[id] = Object.assign({}, o, { id, productoInline: o.productoInline ? Object.assign({}, o.productoInline, { perfiles: _fabArr(o.productoInline.perfiles), accesorios: _fabArr(o.productoInline.accesorios) }) : null, resultado: { errores: _fabArr(r.errores), accesorios: _fabArr(r.accesorios),
+    FAB.ordenes[id] = Object.assign({}, o, { id, historial: _fabArr(o.historial), productoInline: o.productoInline ? Object.assign({}, o.productoInline, { perfiles: _fabArr(o.productoInline.perfiles), accesorios: _fabArr(o.productoInline.accesorios) }) : null, resultado: { errores: _fabArr(r.errores), accesorios: _fabArr(r.accesorios),
       perfiles: _fabArr(r.perfiles).map(g => Object.assign({}, g, { piezas: _fabArr(g.piezas), barras: _fabArr(g.barras).map(b => Object.assign({}, b, { cortes: _fabArr(b.cortes) })) })) } }); });
   FAB.cfg = Object.assign({}, FAB_CFG_DEF, v.cfg || {});
 }
@@ -18539,6 +18539,113 @@ function fabBomOrdenHtml(o) {
   const mult = Number(o.cantidad) || 1;
   return `<details class="card" style="margin-bottom:12px" open><summary style="cursor:pointer"><b>BOM de la orden</b> <span class="hint">· ${mult} × ${escaparHtml(p.nombre || "")} — de aquí salen el PCL y el APL</span></summary>${fabBomHtml(_fabArr(p.perfiles), _fabArr(p.accesorios), mult, [])}</details>`;
 }
+/* ---------- Estados, revisiones e historial de la orden ----------
+   Borrador → Lista para fabricación (confirmada: enumera retazos) → En fabricación → Control de calidad → Terminada → Cerrada.
+   Cancelada es terminal y pide motivo. Una orden confirmada no se modifica: se crea una REVISIÓN (B, C…), la anterior queda como estaba. */
+const FAB_ESTADOS = { calculada: "Borrador", confirmada: "Lista para fabricación", enfab: "En fabricación", calidad: "Control de calidad", terminada: "Terminada", cerrada: "Cerrada", cancelada: "Cancelada" };
+const FAB_SIG = { calculada: ["cancelada"], confirmada: ["enfab", "cancelada"], enfab: ["calidad", "cancelada"], calidad: ["terminada", "enfab"], terminada: ["cerrada"], cerrada: [], cancelada: [] };
+const FAB_PIDE_MOTIVO = { "calidad>enfab": "Observada por calidad: indica qué se debe corregir", "*>cancelada": "Motivo de la cancelación" };
+function fabEstadoBadge(o) {
+  const e = o.estado || "calculada", col = { calculada: "b-gris", confirmada: "b-blue", enfab: "b-amarillo", calidad: "b-amarillo", terminada: "b-verde", cerrada: "b-verde", cancelada: "b-rojo" }[e] || "b-gris";
+  return `<span class="badge ${col}"><span class="dot"></span>${escaparHtml(FAB_ESTADOS[e] || e)}</span>`;
+}
+function fabLog(o, de, a, motivo) {
+  o.historial = _fabArr(o.historial).concat([{ fecha: new Date().toISOString().slice(0, 16).replace("T", " "), usuario: DB.usuario || "", de: de || "", a, motivo: motivo || "" }]);
+}
+function fabHistorialHtml(o) {
+  const h = _fabArr(o.historial); if (!h.length) return "";
+  return `<h3 style="margin-top:16px">Historial de la orden</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Usuario</th><th>Cambio</th><th>Motivo / detalle</th></tr></thead><tbody>${h.slice().reverse().map(x =>
+    `<tr><td>${escaparHtml(x.fecha)}</td><td>${escaparHtml(x.usuario)}</td><td>${x.de ? escaparHtml(FAB_ESTADOS[x.de] || x.de) + " → " : ""}<b>${escaparHtml(FAB_ESTADOS[x.a] || x.a)}</b></td><td class="small">${escaparHtml(x.motivo || "")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function fabPanelEstado(o) {
+  const ed = puedeEditarFab(), sig = FAB_SIG[o.estado || "calculada"] || [];
+  const btns = ed ? sig.filter(n => !(o.estado === "calculada")).map(n => `<button class="btn btn-sm ${n === "cancelada" ? "btn-danger" : "btn-primary"}" onclick="fabPasar('${o.id}','${n}')">${n === "cancelada" ? "Cancelar orden" : n === "enfab" && o.estado === "calidad" ? "Observada: volver a fabricación" : "Pasar a «" + FAB_ESTADOS[n] + "»"}</button>`).join(" ") : "";
+  const rev = ed && ["confirmada", "enfab", "calidad", "terminada", "cerrada"].includes(o.estado) && !o.reemplazadaPor ? `<button class="btn btn-sm" title="Una orden confirmada no se edita: crea la revisión siguiente con tus cambios" onclick="fabPedirRevision('${o.id}')">⎘ Crear revisión ${escaparHtml(fabSigRev(o.rev) || "")}</button>` : "";
+  const bd = o.estado === "calculada" ? `<div class="hint">Borrador: se puede editar el BOM y recalcular. Al confirmar se enumeran los retazos y la orden queda bloqueada.${ed ? ' Para cancelar un borrador usa «Eliminar».' : ""}</div>` : "";
+  return `<div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Estado:</b> ${fabEstadoBadge(o)} ${o.estado !== "calculada" && o.estado !== "cancelada" && o.estado !== "cerrada" ? "" : ""}${btns} ${rev} ${bd}</div>`;
+}
+function fabSigRev(r) { const i = "ABCDEFGH".indexOf(String(r || "A").toUpperCase()); return i >= 0 && i < 7 ? "ABCDEFGH"[i + 1] : ""; }
+let _fabMotivoCb = null;
+function fabPedirRevision(id) { const o = FAB.ordenes[id]; if (o) fabPedirMotivo("Crear revisión " + fabSigRev(o.rev) + " de " + o.nroPCL, "Motivo del cambio (qué cambia y por qué)", m => fabCrearRevision(id, m)); }
+function fabPedirMotivo(titulo, etiqueta, accion) {
+  _fabMotivoCb = accion;
+  openModal(`<h3 style="margin-top:0">${escaparHtml(titulo)}</h3><label class="field-label">${escaparHtml(etiqueta)} *</label><textarea id="fabMotivo" rows="4" style="width:100%"></textarea>
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabMotivoOk()">Aceptar</button><button class="btn" onclick="closeModal()">Volver</button></div>`, 520);
+}
+function fabMotivoOk() {
+  const m = document.getElementById("fabMotivo").value.trim(); if (m.length < 3) { toast("Escribe el motivo.", "danger"); return; }
+  const acc = _fabMotivoCb; closeModal(); if (typeof acc === "function") acc(m);
+}
+function fabPasar(id, nuevo) {
+  const o = FAB.ordenes[id]; if (!o || !fabSoloEditores()) return;
+  if (!(FAB_SIG[o.estado] || []).includes(nuevo)) { toast("Ese cambio de estado no está permitido desde «" + FAB_ESTADOS[o.estado] + "».", "danger"); return; }
+  const clave = o.estado + ">" + nuevo, pide = FAB_PIDE_MOTIVO[clave] || FAB_PIDE_MOTIVO["*>" + nuevo];
+  if (pide) fabPedirMotivo(nuevo === "cancelada" ? "Cancelar " + o.nroPCL : "Observada por calidad", pide, m => fabAplicarEstado(id, nuevo, m));
+  else fabAplicarEstado(id, nuevo, "");
+}
+async function fabAplicarEstado(id, nuevo, motivo) {
+  const o = FAB.ordenes[id]; if (!o || !fabSoloEditores()) return;
+  const de = o.estado;
+  if (!(FAB_SIG[de] || []).includes(nuevo)) return;
+  const upd = {};
+  if (nuevo === "cancelada" && de !== "calculada") {
+    // los retazos que la orden generó no deben haber sido usados por otra orden
+    const generados = Object.values(FAB.retazos).filter(r => r.origen === id), bloqueado = generados.find(r => r.estado === "usado");
+    if (bloqueado) { toast("No se puede cancelar: el retazo " + bloqueado.id + " ya lo usó otra orden. Crea una revisión en su lugar.", "danger"); return; }
+    generados.forEach(r => { if (r.estado === "guardado") { r.estado = "descartado"; upd['retazos/' + r.id + '/estado'] = "descartado"; } });
+    Object.values(FAB.retazos).filter(r => r.usadoEn === o.nroPCL && r.estado === "usado").forEach(r => { r.estado = "guardado"; r.usadoEn = null; upd['retazos/' + r.id + '/estado'] = "guardado"; upd['retazos/' + r.id + '/usadoEn'] = null; });
+  }
+  try {
+    const tx = await fabRef.child('ordenes/' + id + '/estado').transaction(cur => (cur === de || cur == null) ? nuevo : undefined);
+    if (tx && tx.committed === false) { toast("Otra persona ya cambió el estado de esta orden. Se recarga.", "danger"); renderAll(); return; }
+    fabLog(o, de, nuevo, motivo); o.estado = nuevo;
+    upd['ordenes/' + id + '/historial'] = o.historial;
+    await fabRef.update(_fabLimpio(upd));
+    auditar("Orden de fabricación: " + FAB_ESTADOS[de] + " → " + FAB_ESTADOS[nuevo], "fabricacion/ordenes/" + id, o.nroPCL + (motivo ? " · " + motivo : ""));
+    toast("Estado: " + FAB_ESTADOS[nuevo], "ok");
+  } catch (e) { toast("No se pudo cambiar el estado: " + e.message, "danger"); }
+  renderAll();
+}
+async function fabCrearRevision(id, motivo) {
+  const o = FAB.ordenes[id]; if (!o || !fabSoloEditores()) return;
+  const rev = fabSigRev(o.rev); if (!rev) { toast("Ya se llegó a la última revisión posible (H).", "danger"); return; }
+  const p = o.productoInline || FAB.productos[o.productoId]; if (!p) { toast("La orden no tiene BOM disponible para copiar.", "danger"); return; }
+  const n = Object.assign({}, _fabLimpio(o), { id: "o" + Date.now().toString(36), rev, estado: "calculada", fecha: hoyISO(), creadoPor: DB.usuario || "", revisionDe: id, motivoRevision: motivo,
+    productoInline: _fabLimpio({ id: "", nombre: p.nombre, skuPack: p.skuPack || "", perfiles: _fabArr(p.perfiles), accesorios: _fabArr(p.accesorios) }), productoId: "", historial: [] });
+  delete n.confirmadaPor; delete n.fechaConfirmacion; delete n.reemplazadaPor; delete n.resultado;
+  fabNumeros(n);
+  if (Object.values(FAB.ordenes).some(x => x.nroPCL === n.nroPCL && x.estado !== "cancelada")) { toast("Ya existe la orden " + n.nroPCL + ".", "danger"); return; }
+  fabCalcular(n); fabLog(n, "", "calculada", "Revisión " + rev + " de " + o.nroPCL + ": " + motivo);
+  fabLog(o, o.estado, o.estado, "Se creó la revisión " + n.nroPCL + ": " + motivo); o.reemplazadaPor = n.id;
+  FAB.ordenes[n.id] = n; fabOrdenSel = n.id;
+  try { await fabRef.update(_fabLimpio({ ['ordenes/' + n.id]: n, ['ordenes/' + id + '/historial']: o.historial, ['ordenes/' + id + '/reemplazadaPor']: n.id }));
+    auditar("Revisión de orden de fabricación", "fabricacion/ordenes/" + n.id, n.nroPCL + " ← " + o.nroPCL + " · " + motivo); toast("Revisión creada: " + n.nroPCL + ". Edita el BOM y confírmala; la anterior sigue vigente hasta que la canceles.", "ok"); }
+  catch (e) { toast("No se pudo crear la revisión: " + e.message, "danger"); }
+  renderAll();
+}
+function fabModalBom(id) {
+  const o = FAB.ordenes[id]; if (!o || o.estado !== "calculada" || !fabSoloEditores()) return;
+  const p = o.productoInline || FAB.productos[o.productoId] || { perfiles: [], accesorios: [] };
+  openModal(`<h3 style="margin-top:0">Editar BOM de ${escaparHtml(o.nroPCL)}</h3>
+    <div class="hint">Este cambio solo afecta a esta orden (no modifica el producto tipo guardado).</div>
+    <label class="field-label">Cantidad de unidades</label><input type="number" id="ebCant" min="1" step="1" value="${o.cantidad}">
+    <label class="field-label">Perfiles por unidad — SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas ⇥ Subconjunto</label>
+    <textarea id="ebPerf" rows="8" style="width:100%;font-family:monospace;font-size:12px">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
+    <label class="field-label">Accesorios por unidad — SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad ⇥ Subconjunto</label>
+    <textarea id="ebAcc" rows="6" style="width:100%;font-family:monospace;font-size:12px">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarBom('${id}')">Guardar y recalcular</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 760);
+}
+async function fabGuardarBom(id) {
+  const o = FAB.ordenes[id]; if (!o || o.estado !== "calculada" || !fabSoloEditores()) return;
+  const perfiles = fabParseLineas(document.getElementById("ebPerf").value, "perfil"), accesorios = fabParseLineas(document.getElementById("ebAcc").value, "acc"), cant = Math.round(Number(document.getElementById("ebCant").value));
+  if (!perfiles.length && !accesorios.length) { toast("El BOM no puede quedar vacío.", "danger"); return; }
+  if (!(cant > 0)) { toast("La cantidad debe ser mayor a 0.", "danger"); return; }
+  const base = o.productoInline || FAB.productos[o.productoId] || {};
+  o.productoInline = { id: "", nombre: base.nombre || ("Producto " + o.proyecto), skuPack: base.skuPack || "", perfiles, accesorios }; o.cantidad = cant;
+  fabNumeros(o); fabCalcular(o); fabLog(o, "calculada", "calculada", "BOM editado (" + perfiles.length + " perfiles, " + accesorios.length + " accesorios, ×" + cant + ")");
+  try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); toast("BOM actualizado y orden recalculada.", "ok"); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
+  closeModal(); renderAll();
+}
 function fabProdCambio(v) { const b = document.getElementById('foNuevoBox'); if (b) b.style.display = v === '__nuevo' ? 'block' : 'none'; }
 async function fabCrearOrden() {
   if (!fabSoloEditores()) return;
@@ -18564,12 +18671,13 @@ async function fabCrearOrden() {
   const o = { id, proyecto: v("foProy").toUpperCase(), sistema: sis || "MAS", rev: v("foRev") || "A", cliente: v("foCli"), referencia: v("foRef"),
     productoId, cantidad: cant, usarRetazos: document.getElementById("foRetazos").checked, estado: "calculada", fecha: hoyISO(), creadoPor: DB.usuario || "" };
   if (productoInline) o.productoInline = productoInline;
+  fabLog(o, "", "calculada", "Orden creada");
   fabNumeros(o); fabCalcular(o); FAB.ordenes[id] = o; fabOrdenSel = id;
   try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
   closeModal(); renderAll();
 }
 async function fabRecalcular(id) {
-  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado === "confirmada") return;
+  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado !== "calculada") return;
   fabNumeros(o); fabCalcular(o);
   try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); } catch (e) {}
   renderAll();
@@ -18578,7 +18686,7 @@ async function fabDecision(gi, bi, val) {
   const o = FAB.ordenes[fabOrdenSel]; if (!o || !fabSoloEditores()) return;
   const b = o.resultado.perfiles[gi].barras[bi]; b.decision = val;
   const updates = {}; updates['ordenes/' + o.id + '/resultado/perfiles/' + gi + '/barras/' + bi + '/decision'] = val;
-  if (o.estado === "confirmada" && b.retazoNuevo && FAB.retazos[b.retazoNuevo]) { const est = val === "guardar" ? "guardado" : "descartado"; FAB.retazos[b.retazoNuevo].estado = est; updates['retazos/' + b.retazoNuevo + '/estado'] = est; }
+  if (o.estado !== "calculada" && b.retazoNuevo && FAB.retazos[b.retazoNuevo]) { const est = val === "guardar" ? "guardado" : "descartado"; FAB.retazos[b.retazoNuevo].estado = est; updates['retazos/' + b.retazoNuevo + '/estado'] = est; }
   try { await fabRef.update(updates); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
 }
 async function fabEstadoRetazo(id, val) {
@@ -18587,7 +18695,7 @@ async function fabEstadoRetazo(id, val) {
   renderAll();
 }
 async function fabConfirmar(id) {
-  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado === "confirmada") return;
+  const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o || o.estado !== "calculada") return;
   const res = o.resultado;
   if (res.errores.length) { toast("Hay piezas que no caben en la barra: corrige el producto antes de confirmar.", "danger"); return; }
   for (const g of res.perfiles) for (const b of g.barras) if (b.tipo === "retazo" && (!FAB.retazos[b.origenId] || FAB.retazos[b.origenId].estado !== "guardado")) {
@@ -18603,7 +18711,7 @@ async function fabConfirmar(id) {
     FAB.retazos[rid] = r; upd['retazos/' + rid] = r;
   });
   res.perfiles.forEach(g => g.barras.forEach(b => { if (b.tipo === "retazo") { FAB.retazos[b.origenId].estado = "usado"; FAB.retazos[b.origenId].usadoEn = o.nroPCL; upd['retazos/' + b.origenId + '/estado'] = "usado"; upd['retazos/' + b.origenId + '/usadoEn'] = o.nroPCL; } }));
-  o.estado = "confirmada"; o.confirmadaPor = DB.usuario || ""; o.fechaConfirmacion = hoyISO();
+  fabLog(o, "calculada", "confirmada", ""); o.estado = "confirmada"; o.confirmadaPor = DB.usuario || ""; o.fechaConfirmacion = hoyISO();
   upd['ordenes/' + id] = _fabLimpio(o); upd['cfg/contRetazo'] = Number(FAB.cfg.contRetazo) || n;
   try { await fabRef.update(_fabLimpio(upd)); auditar("Orden de fabricación confirmada", "fabricacion/ordenes/" + id, o.nroPCL + " · " + sobras.length + " retazos"); toast("Orden confirmada: " + o.nroPCL, "ok"); }
   catch (e) { toast("No se pudo confirmar: " + e.message, "danger"); }
@@ -18611,7 +18719,7 @@ async function fabConfirmar(id) {
 }
 async function fabEliminarOrden(id) {
   const o = FAB.ordenes[id]; if (!fabSoloEditores() || !o) return;
-  if (o.estado === "confirmada") { toast("Una orden confirmada no se elimina: ya generó retazos.", "danger"); return; }
+  if (o.estado !== "calculada") { toast("Solo se elimina un borrador. Una orden confirmada se cancela (con motivo) o se revisa: queda el historial.", "danger"); return; }
   if (!confirm("¿Eliminar este borrador?")) return;
   delete FAB.ordenes[id]; fabOrdenSel = null; try { await fabRef.child('ordenes/' + id).remove(); } catch (e) {}
   renderAll();
@@ -18721,7 +18829,7 @@ function fabImprimir(id) {
 
 /* ---------- Pantalla ---------- */
 function fabHtmlOrden(o) {
-  const res = o.resultado, ed = puedeEditarFab(), conf = o.estado === "confirmada";
+  const res = o.resultado, ed = puedeEditarFab(), conf = o.estado !== "calculada";
   let tot = { nuevas: 0, m: 0, piezas: 0 }; res.perfiles.forEach(g => { tot.nuevas += g.resumen.barrasNuevas; tot.m += g.resumen.metrosNuevos; tot.piezas += g.resumen.metrosPiezas; });
   const real = tot.m, estimado = tot.piezas * 1.12;
   const perfiles = res.perfiles.map((g, gi) => `
@@ -18736,14 +18844,14 @@ function fabHtmlOrden(o) {
     </div>`).join("");
   const acc = `<div class="card"><b>APL · ${escaparHtml(o.nroAPL)}</b> — accesorios para el armado<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Descripción</th><th style="text-align:right">Cant. total</th><th>Unidad</th></tr></thead><tbody>
     ${res.accesorios.map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin accesorios.</td></tr>'}</tbody></table></div></div>`;
-  return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
+  return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${fabEstadoBadge(o)}${o.revisionDe && FAB.ordenes[o.revisionDe] ? " · revisión de " + escaparHtml(FAB.ordenes[o.revisionDe].nroPCL) : ""}${o.reemplazadaPor && FAB.ordenes[o.reemplazadaPor] ? ' · <b style="color:#b45309">reemplazada por ' + escaparHtml(FAB.ordenes[o.reemplazadaPor].nroPCL) + "</b>" : ""}</div></div>
     <div class="flex-gap"><button class="btn" onclick="fabOrdenSel=null;renderAll()">‹ Volver</button>
     <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button><button class="btn" title="Archivo en el formato de la plantilla de stock de Bsale: perfiles en barras nuevas y accesorios, sin costos" onclick="fabBsale('${o.id}','barras')">⬇ Para Bsale (barras)</button><button class="btn" title="Igual, pero los perfiles en metros" onclick="fabBsale('${o.id}','metros')">⬇ Bsale (metros)</button><button class="btn btn-primary" onclick="fabImprimir('${o.id}')">🖨 Hoja de taller</button>
-    ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
+    ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn" onclick="fabModalBom('${o.id}')">✎ Editar BOM / cantidad</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
     ${res.errores.length ? `<div class="card" style="border-color:#c0392b"><b>⚠ Revisar</b><div class="hint">${res.errores.map(escaparHtml).join("<br>")}</div></div>` : ""}
-    ${fabBomOrdenHtml(o)}${fabKpiHtml(o)}
+    ${fabPanelEstado(o)}${fabBomOrdenHtml(o)}${fabKpiHtml(o)}
     <div class="hint" style="margin-bottom:8px">Con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m; el consumo real de barras es ${_fabNum(real, 1)} m.</div>
-    <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
+    <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}${fabHistorialHtml(o)}`;
 }
 function renderFabListas() {
   if (areaActiva !== "fabricacion") return '<div class="card"><b>Este módulo es del área Fabricación.</b><div class="hint">Cambia a «🔧 Fabricación» en la parte superior del menú.</div></div>';
@@ -18776,7 +18884,7 @@ function renderFabListas() {
     const os = Object.values(FAB.ordenes).sort((a, b) => (b.fecha || "") < (a.fecha || "") ? -1 : 1);
     cuerpo = (ed ? '<div style="margin-bottom:10px"><button class="btn btn-primary" onclick="fabModalOrden()">+ Nueva orden</button></div>' : "") +
       `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>PCL</th><th>APL</th><th>Proyecto</th><th>Producto</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>
-      ${os.map(o => `<tr style="cursor:pointer" onclick="fabOrdenSel='${o.id}';renderAll()"><td><b>${escaparHtml(o.nroPCL)}</b></td><td>${escaparHtml(o.nroAPL)}</td><td>${escaparHtml(o.proyecto)}</td><td>${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "—")}</td><td>${o.estado === "confirmada" ? "✔ Confirmada" : "Borrador"}</td><td>${escaparHtml(o.fecha || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">Aún no hay órdenes.</td></tr>'}</tbody></table></div>`;
+      ${os.map(o => `<tr style="cursor:pointer" onclick="fabOrdenSel='${o.id}';renderAll()"><td><b>${escaparHtml(o.nroPCL)}</b></td><td>${escaparHtml(o.nroAPL)}</td><td>${escaparHtml(o.proyecto)}</td><td>${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "—")}</td><td>${fabEstadoBadge(o)}</td><td>${escaparHtml(o.fecha || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">Aún no hay órdenes.</td></tr>'}</tbody></table></div>`;
   }
   const tab = (id, t) => `<button class="btn btn-sm ${fabVista === id ? "btn-primary" : ""}" onclick="fabVista='${id}';fabOrdenSel=null;renderAll()">${t}</button>`;
   return `<div class="page-head"><div><h1>Fabricación · APL / PCL</h1><div class="page-desc">Se calcula el plan de corte de perfiles (barra de ${FAB.cfg.barraMm / 1000} m, sierra ${FAB.cfg.sierraMm} mm) y el listado de accesorios; los retazos quedan enumerados.</div></div></div>

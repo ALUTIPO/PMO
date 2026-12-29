@@ -968,7 +968,7 @@ table { min-width: 560px; }
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.49.0";
+const APP_VERSION = "3.49.1";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18052,7 +18052,7 @@ function cgDesmontar() { cgApp.desmontar(); }
    Sin precios: los montos no pasan por este módulo.
    ===================================================================== */
 const fabRef = database.ref('fabricacion');
-const FAB_CFG_DEF = { barraMm: 6000, sierraMm: 5, retazoMinMm: 300, contRetazo: 0 };
+const FAB_CFG_DEF = { barraMm: 6000, sierraMm: 5, retazoMinMm: 300, despunteMm: 0, contRetazo: 0 };
 let FAB = { productos: {}, ordenes: {}, retazos: {}, cfg: Object.assign({}, FAB_CFG_DEF), listo: false, error: "" };
 let fabVista = "ordenes", fabOrdenSel = null, fabFiltroRetazo = "guardado", fabEscucha = false;
 const ROLES_FAB = ["Jefe de Proyecto","Jefe de Taller","Jefe de Producción","Diseñador Eléctrico","Jefe de Servicios Eléctricos"];
@@ -18063,12 +18063,12 @@ function _fabNum(n, d) { return Number(n).toLocaleString('es-CL', { maximumFract
 
 /* ---------- Optimizador 1D (barra de largo fijo, sierra, retazos) ---------- */
 function fabOptimizar(piezas, retazos, opt) {
-  const barra = Number(opt.barraMm) || 6000, k = Number(opt.sierraMm) || 0;
+  const barra = Number(opt.barraMm) || 6000, k = Number(opt.sierraMm) || 0, trim = Math.max(0, Number(opt.despunteMm) || 0);
   const errores = [], lista = [];
   (piezas || []).forEach(p => {
     const L = Number(p.largo), n = Math.round(Number(p.cant));
     if (!(L > 0) || !(n > 0)) return;
-    if (L > barra) { errores.push("Una pieza de " + L + " mm no cabe en una barra de " + barra + " mm."); return; }
+    if (L > barra - trim) { errores.push("Una pieza de " + L + " mm no cabe en una barra de " + barra + " mm."); return; }
     for (let i = 0; i < n; i++) lista.push(L);
   });
   lista.sort((a, b) => b - a);
@@ -18082,13 +18082,13 @@ function fabOptimizar(piezas, retazos, opt) {
     if (!mejor) {
       const i = libres.findIndex(r => cabe(r.largo, L));
       if (i >= 0) { const r = libres.splice(i, 1)[0]; mejor = { tipo: "retazo", origenId: r.id, base: r.largo, rem: r.largo, cortes: [] }; }
-      else mejor = { tipo: "nueva", origenId: "", base: barra, rem: barra, cortes: [] };
+      else mejor = { tipo: "nueva", origenId: "", base: barra, rem: barra - trim, trim, cortes: [] };
       bins.push(mejor);
     }
     mejor.rem -= gasto(mejor.rem, L);
     mejor.cortes.push(L);
   });
-  const barras = bins.map(b => ({ tipo: b.tipo, origenId: b.origenId, base: b.base, cortes: b.cortes, sobrante: Math.max(0, Math.round(b.rem)) }));
+  const barras = bins.map(b => ({ tipo: b.tipo, origenId: b.origenId, base: b.base, despunte: b.trim || 0, cortes: b.cortes, sobrante: Math.max(0, Math.round(b.rem)) }));
   const nuevas = barras.filter(b => b.tipo === "nueva").length;
   const piezasMm = lista.reduce((s, x) => s + x, 0);
   const baseMm = barras.reduce((s, b) => s + b.base, 0);
@@ -18174,7 +18174,7 @@ function fabSoloEditores() { if (!puedeEditarFab()) { toast("Tu rol solo puede v
 async function fabGuardarCfg() {
   if (!fabSoloEditores()) return;
   const g = id => Number(document.getElementById(id).value);
-  const cfg = { barraMm: g("fabCfgBarra"), sierraMm: g("fabCfgSierra"), retazoMinMm: g("fabCfgMin") };
+  const cfg = { barraMm: g("fabCfgBarra"), sierraMm: g("fabCfgSierra"), retazoMinMm: g("fabCfgMin"), despunteMm: g("fabCfgDesp") || 0 };
   if (!(cfg.barraMm > 0) || cfg.sierraMm < 0 || cfg.retazoMinMm < 0) { toast("Revisa los valores: deben ser números válidos.", "danger"); return; }
   Object.assign(FAB.cfg, cfg);
   try { await fabRef.child('cfg').update(cfg); toast("Parámetros guardados.", "ok"); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
@@ -18331,27 +18331,101 @@ async function fabPDF(id) {
   doc.save(o.nroPCL.replace(/^PCL/, "PCL_APL_") + ".pdf"); toast("PDF descargado.", "ok");
 }
 
+
+/* ---------- Vista operativa: barras a escala, KPIs y hoja de taller ---------- */
+const FAB_COLORES = ["#2563eb","#0d9488","#4f46e5","#0284c7","#7c3aed","#059669","#d97706","#334155","#be185d","#4338ca"];
+function fabBarraHtml(b, g, cfg, print) {
+  const base = b.base || cfg.barraMm, k = Number(cfg.sierraMm) || 0, n = b.cortes.length, trim = b.despunte || 0;
+  const largos = g.piezas.map(p => p.largo), col = L => print ? "#f1f5f9" : FAB_COLORES[Math.max(0, largos.indexOf(L)) % FAB_COLORES.length];
+  const pc = x => (x / base * 100).toFixed(3) + "%";
+  let h = "";
+  if (trim > 0) h += `<div style="width:${pc(trim)};background:repeating-linear-gradient(45deg,#e2e8f0,#e2e8f0 3px,#cbd5e1 3px,#cbd5e1 6px);flex:none" title="Despunte ${trim} mm"></div>`;
+  let usado = trim;
+  b.cortes.forEach((L, i) => {
+    h += `<div style="width:${pc(L)};background:${col(L)};color:${print ? "#0f172a" : "#fff"};border-right:1px solid ${print ? "#0f172a" : "rgba(255,255,255,.3)"};display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 11px monospace;flex:none" title="${L} mm">${L / base >= 0.07 ? L : ""}</div>`;
+    usado += L;
+    const kerf = (i < n - 1 || b.sobrante > 0) ? k : 0;
+    if (kerf > 0) { h += `<div style="width:${pc(kerf)};min-width:1px;background:#0f172a;flex:none"></div>`; usado += kerf; }
+  });
+  if (b.sobrante > 0) {
+    const util = b.decision === "guardar", fondo = print ? "repeating-linear-gradient(-45deg,#fff,#fff 5px,#cbd5e1 5px,#cbd5e1 9px)" : (util ? "repeating-linear-gradient(-45deg,#fffbeb,#fffbeb 6px,#fde68a 6px,#fde68a 12px)" : "repeating-linear-gradient(-45deg,#fef2f2,#fef2f2 6px,#fecaca 6px,#fecaca 12px)");
+    h += `<div style="flex:1;background:${fondo};display:flex;align-items:center;justify-content:center;overflow:hidden;font:700 10px monospace;color:${util ? "#78350f" : "#881337"}" title="Sobrante ${b.sobrante} mm">${b.sobrante / base >= 0.06 ? b.sobrante : ""}</div>`;
+  }
+  return `<div style="display:flex;height:${print ? 26 : 40}px;border:2px solid ${print ? "#0f172a" : "#94a3b8"};border-radius:6px;overflow:hidden;background:#fff">${h}</div>`;
+}
+function fabKpis(o) {
+  const cfg = FAB.cfg; let nuevas = 0, piezas = 0, base = 0, kerf = 0, trim = 0, util = 0, nUtil = 0, desc = 0;
+  o.resultado.perfiles.forEach(g => g.barras.forEach(b => {
+    const n = b.cortes.length; piezas += b.cortes.reduce((s, x) => s + x, 0); base += b.base; if (b.tipo === "nueva") nuevas++;
+    trim += b.despunte || 0; kerf += (n - (b.sobrante > 0 ? 0 : 1)) * (Number(cfg.sierraMm) || 0);
+    if (b.sobrante > 0) { if (b.decision === "guardar") { util += b.sobrante; nUtil++; } else desc += b.sobrante; }
+  }));
+  return { nuevas, piezas, base, kerf, trim, util, nUtil, desc, aprov: base ? piezas / base * 100 : 0, merma: kerf + trim + desc };
+}
+function fabKpiHtml(o) {
+  const K = fabKpis(o), card = (t, v, sub, c) => `<div class="card" style="flex:1;min-width:150px;border-left:4px solid ${c}"><div class="hint" style="text-transform:uppercase;font-weight:700">${t}</div><div style="font:800 26px monospace">${v}</div><div class="hint">${sub}</div></div>`;
+  return `<div class="flex-gap" style="flex-wrap:wrap;margin-bottom:10px">
+    ${card("Barras nuevas", K.nuevas, "de " + FAB.cfg.barraMm + " mm", "#0f172a")}
+    ${card("Aprovechamiento", _fabNum(K.aprov, 1) + "%", _fabNum(K.piezas / 1000, 2) + " m cortados", "#10b981")}
+    ${card("Merma / descarte", _fabNum(K.merma), "mm · disco " + _fabNum(K.kerf) + " · despunte " + _fabNum(K.trim) + " · descarte " + _fabNum(K.desc), "#e11d48")}
+    ${card("Retazos útiles", _fabNum(K.util), "mm · " + K.nUtil + " por guardar", "#f59e0b")}</div>
+    <div class="flex-gap" style="flex-wrap:wrap;font-size:11px;margin-bottom:8px">
+      <span>▇ Pieza</span><span>▇ <span style="background:#0f172a;color:#0f172a">.</span> Disco (sierra)</span><span>▨ Despunte</span><span style="color:#b45309">▨ Retazo a guardar</span><span style="color:#be123c">▨ Descarte</span></div>`;
+}
+function fabImprimir(id) {
+  const o = FAB.ordenes[id]; if (!o) return;
+  const cfg = FAB.cfg, res = o.resultado, K = fabKpis(o), prod = (FAB.productos[o.productoId] || {}).nombre || "";
+  const bloques = res.perfiles.map(g => `<h2>${escaparHtml(g.sku)} · ${escaparHtml(g.desc)}</h2>` + g.barras.map((b, i) => `
+    <div class="barra"><div class="bh"><b>BARRA ${i + 1} de ${g.barras.length} — ${b.tipo === "retazo" ? "RETAZO " + escaparHtml(b.origenId) + " (" + b.base + " mm)" : "NUEVA " + b.base + " mm"}</b>
+      <span>${b.sobrante > 0 ? "SOBRANTE " + b.sobrante + " mm → " + (b.decision === "guardar" ? "GUARDAR" + (b.retazoNuevo ? " (" + escaparHtml(b.retazoNuevo) + ")" : "") : "DESCARTAR") : "SIN SOBRANTE"}</span></div>
+      ${fabBarraHtml(b, g, cfg, true)}
+      <table><thead><tr><th>OK</th><th>Orden</th><th style="text-align:right">Medida (mm)</th><th>Ángulo</th></tr></thead><tbody>
+      ${b.cortes.map((L, j) => `<tr><td style="text-align:center">☐</td><td>#${j + 1}</td><td style="text-align:right;font-weight:700">${L}</td><td style="text-align:center">90° / 90°</td></tr>`).join("")}</tbody></table></div>`).join("")).join("");
+  const acc = res.accesorios.map(a => `<tr><td style="text-align:center">☐</td><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right;font-weight:700">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("");
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escaparHtml(o.nroPCL)}</title><style>
+    @page{size:A4 portrait;margin:10mm} body{font:12px Arial,sans-serif;color:#0f172a;margin:0} h1{font-size:18px;margin:0} h2{font-size:13px;background:#e2e8f0;padding:4px 8px;margin:14px 0 6px}
+    .top{display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px} .meta{font:11px monospace;text-align:right}
+    .kp{display:flex;gap:6px;margin:6px 0} .kp div{flex:1;border:1px solid #94a3b8;padding:4px 6px;font-size:10px} .kp b{display:block;font:700 13px monospace}
+    .barra{border:1px solid #475569;margin:0 0 8px;break-inside:avoid} .bh{background:#1e293b;color:#fff;padding:3px 8px;display:flex;justify-content:space-between;font-size:11px} .barra>div:nth-child(2){margin:6px}
+    table{width:calc(100% - 12px);margin:0 6px 6px;border-collapse:collapse} th,td{border-bottom:1px solid #cbd5e1;padding:2px 6px;font-size:11px;text-align:left} th{background:#f1f5f9;font-size:10px;text-transform:uppercase}
+    .firmas{display:flex;gap:20px;margin-top:20px;text-align:center;font-size:11px;break-inside:avoid} .firmas div{flex:1;border-top:1px solid #64748b;padding-top:3px}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact} .nb{display:none} @media screen{.nb{display:block;margin:10px}}</style></head><body>
+    <div class="nb"><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
+    <div class="top"><div><div style="font-size:10px;letter-spacing:2px;color:#64748b">HOJA DE TALLER</div><h1>ORDEN DE CORTE Y ARMADO</h1><div>${escaparHtml(o.referencia || prod)} · ${o.cantidad} × ${escaparHtml(prod)}</div><div>Cliente: ${escaparHtml(o.cliente || "—")}</div></div>
+      <div class="meta">PCL: <b>${escaparHtml(o.nroPCL)}</b><br>APL: <b>${escaparHtml(o.nroAPL)}</b><br>Proyecto: ${escaparHtml(o.proyecto)}<br>Fecha: ${escaparHtml(o.fecha || "")}</div></div>
+    <div class="kp"><div>Barra<b>${cfg.barraMm} mm</b></div><div>Sierra<b>${cfg.sierraMm} mm</b></div><div>Despunte<b>${cfg.despunteMm || 0} mm</b></div><div>Barras nuevas<b>${K.nuevas}</b></div><div>Aprovechamiento<b>${_fabNum(K.aprov, 1)}%</b></div></div>
+    <p style="font-size:11px;background:#f1f5f9;border-left:4px solid #1e293b;padding:4px 8px"><b>Instrucciones:</b> cortar en el orden indicado, marcar ☐ cada pieza cortada y etiquetarla. Los sobrantes marcados GUARDAR se rotulan con su medida y su número de retazo.</p>
+    ${bloques}<h2>APL · ACCESORIOS PARA EL ARMADO</h2><table><thead><tr><th>OK</th><th>Item</th><th>Descripción</th><th style="text-align:right">Cant.</th><th>Unidad</th></tr></thead><tbody>${acc}</tbody></table>
+    <div class="firmas"><div>Preparado por</div><div>Cortado por (operador)<br>Fecha y hora: ________</div><div>Control de calidad<br>Tolerancia ±0,5 mm</div></div></body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) { toast("El navegador bloqueó la ventana. Permite ventanas emergentes para este sitio.", "danger"); return; }
+  w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+}
+
 /* ---------- Pantalla ---------- */
 function fabHtmlOrden(o) {
   const res = o.resultado, ed = puedeEditarFab(), conf = o.estado === "confirmada";
   let tot = { nuevas: 0, m: 0, piezas: 0 }; res.perfiles.forEach(g => { tot.nuevas += g.resumen.barrasNuevas; tot.m += g.resumen.metrosNuevos; tot.piezas += g.resumen.metrosPiezas; });
   const real = tot.m, estimado = tot.piezas * 1.12;
   const perfiles = res.perfiles.map((g, gi) => `
-    <div class="card" style="margin-bottom:10px"><b>${escaparHtml(g.sku)}</b> · ${escaparHtml(g.desc)}
+    <div class="card" style="margin-bottom:12px"><b>${escaparHtml(g.sku)}</b> · ${escaparHtml(g.desc)}
       <div class="hint">Piezas: ${g.piezas.map(p => p.cant + " × " + p.largo + " mm").join(" · ")} — barras nuevas: <b>${g.resumen.barrasNuevas}</b> (${_fabNum(g.resumen.metrosNuevos, 1)} m) · aprovechamiento ${_fabNum(g.resumen.aprovechamiento * 100)} %</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Barra</th><th>Origen</th><th>Cortes (mm)</th><th>Sobrante (mm)</th><th>Retazo</th><th>Decisión</th></tr></thead><tbody>
-      ${g.barras.map((b, bi) => `<tr><td>${bi + 1}</td><td>${b.tipo === "retazo" ? "Retazo " + escaparHtml(b.origenId) + " (" + b.base + ")" : "Barra nueva " + b.base}</td><td>${b.cortes.join(" + ")}</td><td>${b.sobrante}</td>
-        <td>${b.retazoNuevo ? escaparHtml(b.retazoNuevo) : (b.sobrante > 0 ? "—" : "")}</td>
-        <td>${b.sobrante > 0 ? `<select ${ed ? "" : "disabled"} onchange="fabDecision(${gi},${bi},this.value)"><option value="guardar" ${b.decision === "guardar" ? "selected" : ""}>Guardar</option><option value="descartar" ${b.decision !== "guardar" ? "selected" : ""}>Descartar</option></select>` : "Sin sobrante"}</td></tr>`).join("")}
-      </tbody></table></div></div>`).join("");
+      ${g.barras.map((b, bi) => `<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:8px;background:#f8fafc">
+        <div class="flex-between" style="flex-wrap:wrap;gap:6px;margin-bottom:6px"><span><b style="background:#0f172a;color:#fff;padding:2px 8px;border-radius:5px;font-family:monospace">BARRA ${bi + 1}</b> <span class="hint">${b.tipo === "retazo" ? "Retazo " + escaparHtml(b.origenId) + " (" + b.base + " mm)" : "Nueva " + b.base + " mm"} · ${b.cortes.length} corte(s) · ${_fabNum(b.cortes.reduce((x, y) => x + y, 0) / b.base * 100, 1)} % uso</span></span>
+          <span>${b.sobrante > 0 ? `Sobrante <b>${b.sobrante} mm</b>${b.retazoNuevo ? " · " + escaparHtml(b.retazoNuevo) : ""} <select ${ed ? "" : "disabled"} onchange="fabDecision(${gi},${bi},this.value);renderAll()"><option value="guardar" ${b.decision === "guardar" ? "selected" : ""}>Guardar</option><option value="descartar" ${b.decision !== "guardar" ? "selected" : ""}>Descartar</option></select>` : '<span class="hint">Sin sobrante</span>'}</span></div>
+        ${fabBarraHtml(b, g, FAB.cfg, false)}
+        <div style="display:flex;justify-content:space-between;font:10px monospace;color:#94a3b8;margin-top:2px"><span>0</span><span>${Math.round(b.base / 4)}</span><span>${Math.round(b.base / 2)}</span><span>${Math.round(b.base * 3 / 4)}</span><span>${b.base} mm</span></div>
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${b.cortes.map((L, j) => `<span style="font-size:11px;background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:1px 6px"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${FAB_COLORES[Math.max(0, g.piezas.map(p => p.largo).indexOf(L)) % FAB_COLORES.length]}"></span> #${j + 1} <b style="font-family:monospace">${L}</b></span>`).join("")}</div></div>`).join("")}
+    </div>`).join("");
   const acc = `<div class="card"><b>APL · ${escaparHtml(o.nroAPL)}</b> — accesorios para el armado<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Descripción</th><th style="text-align:right">Cant. total</th><th>Unidad</th></tr></thead><tbody>
     ${res.accesorios.map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin accesorios.</td></tr>'}</tbody></table></div></div>`;
   return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
     <div class="flex-gap"><button class="btn" onclick="fabOrdenSel=null;renderAll()">‹ Volver</button>
-    <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button>
+    <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button><button class="btn btn-primary" onclick="fabImprimir('${o.id}')">🖨 Hoja de taller</button>
     ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
     ${res.errores.length ? `<div class="card" style="border-color:#c0392b"><b>⚠ Revisar</b><div class="hint">${res.errores.map(escaparHtml).join("<br>")}</div></div>` : ""}
-    <div class="card" style="margin-bottom:10px"><b>Resumen</b><div class="hint">Barras nuevas de ${FAB.cfg.barraMm / 1000} m: <b>${tot.nuevas}</b> (${_fabNum(tot.m, 1)} m) · piezas cortadas ${_fabNum(tot.piezas, 2)} m · con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m, el consumo real de barras es ${_fabNum(real, 1)} m.</div></div>
+    ${fabKpiHtml(o)}
+    <div class="hint" style="margin-bottom:8px">Con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m; el consumo real de barras es ${_fabNum(real, 1)} m.</div>
     <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
 }
 function renderFabricacion() {
@@ -18376,6 +18450,7 @@ function renderFabricacion() {
   } else if (fabVista === "parametros") {
     cuerpo = `<div class="card" style="max-width:460px"><label class="field-label">Largo de barra (mm)</label><input type="number" id="fabCfgBarra" value="${FAB.cfg.barraMm}" ${ed ? "" : "disabled"}>
       <label class="field-label">Espesor de sierra (mm)</label><input type="number" id="fabCfgSierra" value="${FAB.cfg.sierraMm}" ${ed ? "" : "disabled"}>
+      <label class="field-label">Despunte inicial por barra nueva (mm)</label><input type="number" id="fabCfgDesp" value="${FAB.cfg.despunteMm || 0}" ${ed ? "" : "disabled"}>
       <label class="field-label">Retazo mínimo que se sugiere guardar (mm)</label><input type="number" id="fabCfgMin" value="${FAB.cfg.retazoMinMm}" ${ed ? "" : "disabled"}>
       <div class="hint">Todos los sobrantes se enumeran; los menores al mínimo parten marcados «Descartar», pero se puede cambiar uno por uno.</div>
       ${ed ? '<button class="btn btn-primary" style="margin-top:10px" onclick="fabGuardarCfg()">Guardar</button>' : ""}</div>`;

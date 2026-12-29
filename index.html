@@ -1117,7 +1117,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.50.0";
+const APP_VERSION = "3.50.1";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18728,9 +18728,10 @@ function NAV_ACTUAL() {
     {id:"stockProc", label:"Stock: compras y traspaso", icon:iconBoxes(), roles: ROLES_PROC},
   ]};
   const taller = {group:"🛠 Taller, calidad y equipo", items:[
-    {id:"tallerPrograma", label:"Programa de taller", icon:iconWrench()},
-    ...(fab ? [{id:"fabricacion", label:"Fabricación: APL / PCL", icon:iconBoxes()}] : []),
-    {id:"protocolos", label:"Protocolos FAT / SAT", icon:iconCheck()},
+    /* Eléctrico y Fabricación van separados: el programa de armado de tableros y los protocolos FAT/SAT son solo eléctricos */
+    ...(fab ? [{id:"fabricacion", label:"Fabricación: APL / PCL", icon:iconBoxes()}]
+            : [{id:"tallerPrograma", label:"Programa de taller", icon:iconWrench()},
+               {id:"protocolos", label:"Protocolos FAT / SAT", icon:iconCheck()}]),
     {id:"personal", label:"Personal", icon:iconUsers()},
     {id:"costosMO", label:"Horas y costos de personal", icon:iconCoin(), roles: ROLES_COSTOS_MO},
     {id:"horasExtra", label:"Horas extra", icon:iconClock(), roles: ROLES_COSTOS_MO},
@@ -18948,6 +18949,7 @@ function renderAll() {
   else if (cgRefrescar()) return; // la Carta Gantt conserva su DOM (arrastres, edición, foco)
   const scrollGuardado = document.getElementById("content")?.scrollTop || 0;
   const paginaActual = NAV_ACTUAL().flatMap(g => g.items).find(i => i.id === currentPage);
+  if (!paginaActual && ["protocolos","tallerPrograma","fabricacion"].includes(currentPage)) currentPage = "dashboard"; // página de la otra área
   if (paginaActual && !navItemVisible(paginaActual)) currentPage = "dashboard"; // el rol cambió o no correspondía
   shell();
   actualizarBotonNotificaciones();

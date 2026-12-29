@@ -988,6 +988,120 @@ table { min-width: 560px; }
 .cg-root .cg-links .cg-lk:hover path.cg-hd{fill:var(--cg-accent)}
 .cg-root .cg-links .cg-lk.cg-crit path.cg-hd{fill:var(--cg-late)}
 .cg-root .cg-mobile-add{right:20px;bottom:84px}
+
+/* ===== REFRESCO VISUAL V3.50 — "Centro de Control" (capa de tema; sobreescribe lo anterior) ===== */
+:root{
+  --ink:#0b2545; --ink-2:#13315c; --ink-3:#1d4577;
+  --paper:#f1f4f9; --paper-2:#e3e9f2; --line:#dde3ec; --line-soft:#e8edf4;
+  --copper:#f58220; --copper-dark:#d96a0b; --copper-light:#ffd9b3;
+  --blueprint:#1f6fd1; --blueprint-light:#e2eefc;
+  --radius:14px; --shadow:0 1px 2px rgba(11,37,69,.05),0 10px 28px -12px rgba(11,37,69,.16);
+  --dsh-or:#f5a623; --dsh-rojo:#e5484d; --dsh-azul:#1f6fd1;
+}
+body{background:var(--paper);}
+.sidebar{width:248px;background:linear-gradient(180deg,#0b2545 0%,#123a6b 60%,#1a4f8f 100%);}
+.sidebar::before{background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);opacity:.035;}
+.sidebar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 2px,transparent 2px 22px),linear-gradient(0deg,rgba(245,130,32,.25),transparent);
+  -webkit-mask-image:linear-gradient(0deg,#000,transparent);mask-image:linear-gradient(0deg,#000,transparent);}
+.brand{border-bottom:1px solid rgba(255,255,255,.10);}
+.brand-logo-plate{background:#fff;border-radius:14px;padding:12px 16px;box-shadow:0 6px 18px -6px rgba(0,0,0,.35);}
+.brand-logo-img{height:30px;}
+.area-btn{border-radius:10px;}
+.area-btn.active{background:var(--copper);border-color:var(--copper);box-shadow:0 6px 14px -6px rgba(245,130,32,.7);}
+.nav-group-label{color:#8fb0d8;letter-spacing:.1em;}
+.nav-item{border-radius:10px;padding:10px 12px;color:#d6e3f5;}
+.nav-item:hover{background:rgba(255,255,255,.09);}
+.nav-item.active{background:var(--copper);color:#fff;box-shadow:0 8px 18px -8px rgba(245,130,32,.8);}
+.sidebar-foot{color:#8fb0d8;} .sidebar-foot b{color:#fff;}
+.topbar{background:linear-gradient(90deg,#0b2545,#123a6b);border-bottom:none;color:#fff;padding:10px 26px;box-shadow:0 4px 18px -10px rgba(11,37,69,.6);}
+.topbar-title{color:#fff;font-weight:700;} .topbar-crumb{color:#9fbde3;}
+.topbar .btn{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.18);color:#fff;}
+.topbar .btn:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.3);}
+.topbar .tag-role{background:rgba(255,255,255,.10)!important;color:#dbe8fb!important;border-color:rgba(255,255,255,.18)!important;}
+.topbar .hamburger-btn{color:#fff;}
+.tb-search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:0 10px;height:36px;min-width:260px;color:#cfe0f7;}
+.tb-search svg{width:16px;height:16px;flex-shrink:0;}
+.tb-search input{background:transparent;border:none;outline:none;color:#fff;font:inherit;font-size:12.5px;width:100%;}
+.tb-search input::placeholder{color:#a9c3e6;}
+.tb-search kbd{font:600 10px 'IBM Plex Mono',monospace;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:1px 5px;color:#cfe0f7;white-space:nowrap;}
+.tb-live{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#7ee2a8;font-weight:600;white-space:nowrap;}
+.tb-live i{width:8px;height:8px;border-radius:50%;background:#34d27b;box-shadow:0 0 0 4px rgba(52,210,123,.2);}
+.tb-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f58220,#ffb066);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.25);}
+@media(max-width:1100px){.tb-search,.tb-live{display:none;}}
+.content{padding:24px 30px 60px;}
+.page-head h1{font-size:26px;font-weight:700;color:var(--ink);}
+.card{border-radius:var(--radius);border:1px solid var(--line-soft);}
+.kpi{border-radius:var(--radius);}
+.kpi-value{font-family:'IBM Plex Sans',sans-serif;}
+.btn{border-radius:10px;}
+.btn-primary{background:var(--copper);border-color:var(--copper);box-shadow:0 6px 14px -8px rgba(245,130,32,.8);}
+.btn-primary:hover{background:var(--copper-dark);border-color:var(--copper-dark);}
+.btn:hover{border-color:var(--ink-3);}
+.table-wrap{border-radius:var(--radius);box-shadow:var(--shadow);background:#fff;}
+th{background:#f5f8fc;color:#5b6b82;}
+.row-click:hover{background:#f3f7fd;}
+.progressbar{background:#e6ecf5;} .progressbar>span{background:linear-gradient(90deg,#f58220,#ffab5e);}
+.badge{font-weight:700;}
+.b-verde,.b-completado,.b-recibido,.b-aprobada,.b-verificado{background:#dff5ea;color:#1e8a57;}
+.b-blue,.b-lista{background:var(--blueprint-light);color:var(--blueprint);} .b-blue .dot,.b-lista .dot{background:var(--blueprint);}
+.modal{border-radius:18px;}
+.toast{border-radius:12px;}
+/* --- Panel (dashboard) --- */
+.dsh-banner{position:relative;overflow:hidden;border-radius:18px;padding:26px 30px;margin-bottom:20px;color:#fff;
+  background:linear-gradient(110deg,#0b2545 0%,#13417a 55%,#1f6fd1 100%);box-shadow:var(--shadow);display:flex;gap:20px;justify-content:space-between;align-items:center;}
+.dsh-banner h1{font-size:30px;color:#fff;margin-bottom:4px;} .dsh-banner .page-desc{color:#c7dcf6;max-width:620px;}
+.dsh-banner-txt{position:relative;z-index:1;}
+.dsh-banner-art{position:absolute;right:0;top:0;bottom:0;width:46%;opacity:.55;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 2px,transparent 2px 38px),linear-gradient(0deg,rgba(245,130,32,.35),transparent 55%);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%);}
+.dsh-banner-art span{position:absolute;bottom:22px;height:6px;border-radius:6px;background:rgba(255,255,255,.35);}
+.dsh-banner-art span:nth-child(1){left:8%;width:70%;} .dsh-banner-art span:nth-child(2){left:20%;width:60%;bottom:42px;opacity:.6;} .dsh-banner-art span:nth-child(3){left:0;width:90%;bottom:62px;opacity:.3;}
+.dsh-actions{margin-top:14px;flex-wrap:wrap;}
+.dsh-banner .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff;box-shadow:none;}
+.dsh-banner .btn:hover{background:rgba(255,255,255,.22);}
+.dsh-banner .btn-primary{background:var(--copper);border-color:var(--copper);box-shadow:0 8px 16px -8px rgba(245,130,32,.9);}
+.dsh-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;}
+@media(max-width:1100px){.dsh-kpis{grid-template-columns:repeat(2,1fr);}}
+.dsh-kpi{background:#fff;border:1px solid var(--line-soft);border-radius:16px;box-shadow:var(--shadow);padding:18px;display:flex;gap:14px;align-items:center;}
+.dsh-kico{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.dsh-kico svg{width:26px;height:26px;}
+.dsh-k-azul .dsh-kico{background:#e2eefc;color:#1f6fd1;} .dsh-k-naranja .dsh-kico{background:#ffeedd;color:#f58220;}
+.dsh-k-celeste .dsh-kico{background:#dcf4fb;color:#0e9ac4;} .dsh-k-indigo .dsh-kico{background:#e8e6fb;color:#5b4fd6;}
+.dsh-kl{font-size:12.5px;color:var(--muted);font-weight:600;} .dsh-kv{font-size:32px;font-weight:700;line-height:1.15;color:var(--ink);} .dsh-ks{font-size:11.5px;color:var(--muted);}
+.dsh-two{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:16px;margin-bottom:16px;}
+.dsh-two-b{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);}
+@media(max-width:1100px){.dsh-two,.dsh-two-b{grid-template-columns:1fr;}}
+.dsh-card{background:#fff;border:1px solid var(--line-soft);border-radius:16px;box-shadow:var(--shadow);padding:18px 20px;min-width:0;}
+.dsh-ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.dsh-ch h3{font-size:16px;display:flex;align-items:center;gap:8px;color:var(--ink);} .dsh-ch svg{width:18px;height:18px;color:var(--copper);}
+.dsh-tw{overflow-x:auto;}
+.dsh-table th{background:transparent;border-bottom:1px solid var(--line);font-size:10.5px;padding:8px 10px;}
+.dsh-table td{padding:12px 10px;border-bottom:1px solid var(--line-soft);}
+.dsh-code{font:600 11.5px 'IBM Plex Mono',monospace;background:#e8f0fc;color:#1f5fb8;padding:4px 9px;border-radius:7px;white-space:nowrap;}
+.dsh-pn{font-weight:600;min-width:200px;} .dsh-resp{max-width:130px;white-space:normal!important;} .dsh-sub{font-weight:400;font-size:11.5px;color:var(--muted);}
+.dsh-resp{white-space:nowrap;font-size:12.5px;} .dsh-resp svg{width:15px;height:15px;vertical-align:-3px;color:var(--muted);}
+.dsh-av{font-size:12px;font-weight:700;margin-bottom:3px;}
+.dsh-bar{height:7px;border-radius:20px;background:#e6ecf5;overflow:hidden;} .dsh-bar>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#1f6fd1,#4a9af0);}
+.dsh-bar-l{flex:1;height:10px;}
+.dsh-st{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:20px;white-space:nowrap;}
+.dsh-st-verde{background:#dff5ea;color:#1e8a57;} .dsh-st-amar{background:#fff1d6;color:#b87408;} .dsh-st-rojo{background:#fde3e3;color:#c4262c;} .dsh-st-cierre{background:#e8e6fb;color:#4a3fc0;}
+.dsh-kebab{border:none;background:transparent;cursor:pointer;color:var(--muted);font-size:15px;border-radius:8px;padding:4px 8px;} .dsh-kebab:hover{background:#eef2f8;color:var(--ink);}
+.dsh-act{display:flex;flex-direction:column;gap:14px;}
+.dsh-a{display:flex;gap:12px;align-items:flex-start;}
+.dsh-ai{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;} .dsh-ai svg{width:17px;height:17px;}
+.dsh-ai-azul{background:#e2eefc;color:#1f6fd1;} .dsh-ai-verde{background:#dff5ea;color:#1e8a57;} .dsh-ai-rojo{background:#fde3e3;color:#c4262c;}
+.dsh-at{display:flex;justify-content:space-between;gap:8px;font-size:13px;} .dsh-at span{font-size:11px;color:var(--muted);white-space:nowrap;}
+.dsh-ad{font-size:12px;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.dsh-link{display:block;margin-top:14px;font-size:12.5px;font-weight:700;color:var(--blueprint);text-decoration:none;}
+.dsh-hbars{display:flex;flex-direction:column;gap:10px;}
+.dsh-hb{display:flex;align-items:center;gap:10px;font-size:12px;} .dsh-hbl{width:128px;white-space:nowrap;font:600 11.5px 'IBM Plex Mono',monospace;color:#1f5fb8;} .dsh-hb b{width:40px;text-align:right;}
+.dsh-donut-w{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center;}
+.dsh-donut{width:150px;height:150px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.dsh-donut>div{width:100px;height:100px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.dsh-donut b{font-size:28px;line-height:1;color:var(--ink);} .dsh-donut span{font-size:11px;color:var(--muted);}
+.dsh-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:12.5px;}
+.dsh-leg li{display:flex;align-items:center;gap:8px;} .dsh-leg i{width:10px;height:10px;border-radius:50%;} .dsh-leg b{margin-left:6px;} .dsh-leg em{font-style:normal;color:var(--muted);font-size:11.5px;}
 </style>
 </head>
 <body>
@@ -1003,7 +1117,7 @@ table { min-width: 560px; }
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.49.3";
+const APP_VERSION = "3.50.0";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -3965,6 +4079,12 @@ function selectorProyectos() {
   </select>`;
 }
 
+function dshIco(n) {
+  const P = { capas: '<path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/>', alerta: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>', carro: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>', user: '<circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6"/>', pulso: '<path d="M3 12h4l2-6 4 12 2-6h6"/>', barras: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+    warn: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>', chat: '<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h8"/>', doc: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 13h6M10 17h6"/>' };
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n] || ""}</svg>`;
+}
 function renderDashboard() {
   const misProyectos = proyectosDelArea();
   misProyectos.forEach(p => { p.avanceCache = avanceGlobal(p); p.semaforoCache = semaforo(p); });
@@ -3975,23 +4095,38 @@ function renderDashboard() {
   const destacado = misProyectos.find(p => p.id === DB.proyectoActivo) || misProyectos[0];
   const esFab = areaActiva === "fabricacion";
 
+  const enRiesgo = misProyectos.filter(p => p.semaforoCache === "Rojo").length;
+  const enAtencion = misProyectos.filter(p => p.semaforoCache === "Amarillo").length;
+  const enVerde = misProyectos.filter(p => p.semaforoCache === "Verde").length;
+  const totP = misProyectos.length || 1;
+  const pct = n => Math.round(n / totP * 100);
+  const ico = n => dshIco(n);
+  const estadoDash = p => p.modoCierre ? '<span class="dsh-st dsh-st-cierre">🏁 En cierre</span>' : p.semaforoCache === "Rojo" ? '<span class="dsh-st dsh-st-rojo">⚠ En riesgo</span>' : p.semaforoCache === "Amarillo" ? '<span class="dsh-st dsh-st-amar">● Atención</span>' : '<span class="dsh-st dsh-st-verde">✓ En ejecución</span>';
+  const codigosArea = new Set(misProyectos.flatMap(p => [p.codigo, p.nombre]));
+  let acts = (DB.historial || []).filter(h => codigosArea.has(h.proyecto)); if (!acts.length) acts = (DB.historial || []).slice();
+  acts = acts.slice(0, 6);
+  const actIco = h => /elimin|borr/i.test(h.accion || "") ? ["rojo", "warn"] : /crear|nuevo|import|agreg/i.test(h.accion || "") ? ["verde", "check"] : /coment|requer/i.test(h.accion || "") ? ["azul", "chat"] : ["azul", "doc"];
+  const rotulo = misProyectos.slice().sort((a, b) => b.avanceCache - a.avanceCache);
+  const conic = `conic-gradient(var(--ok) 0 ${enVerde / totP * 100}%, var(--dsh-or) ${enVerde / totP * 100}% ${(enVerde + enAtencion) / totP * 100}%, var(--dsh-rojo) ${(enVerde + enAtencion) / totP * 100}% 100%)`;
+
   return `
-  <div class="page-head">
-    <div>
-      <h1>${esFab?'🔧 Dashboard — Fabricación':'⚡ Dashboard — Eléctrico'}</h1>
-      <div class="page-desc">${esFab ? 'Perfilería de aluminio — carritos logísticos, pasarelas, barandas, escaleras y otros equipos de taller.' : 'Instalaciones eléctricas — avance ponderado, semáforo por desviación y alertas de compras críticas.'} Solo se muestra información de esta área.</div>
+  <div class="dsh-banner">
+    <div class="dsh-banner-txt">
+      <h1>${esFab ? 'Panel de proyectos · Fabricación' : 'Panel de proyectos'}</h1>
+      <div class="page-desc">${esFab ? 'Perfilería de aluminio — carritos logísticos, pasarelas, barandas, escaleras y otros equipos de taller.' : 'Instalaciones eléctricas — avance ponderado, semáforo por desviación y alertas de compras.'}</div>
+      <div class="flex-gap dsh-actions">
+        ${(!esFab && puedeImportarProyecto()) ? `
+          <button class="btn btn-primary" onclick="modalImportarProyecto()" title="Crea o actualiza un proyecto desde el documento madre Project Delivery (Excel)">📥 Importar proyecto desde Excel</button>
+        ` : ''}
+        ${(!esFab && (esAdministrador() || ROLES_VER_ACTIVIDAD.includes(DB.role))) ? `
+          <button class="btn" onclick="exportarReporteKPIsPDF()" title="Descargar reporte de KPIs en PDF, para la reunión">📄 Reporte PDF</button>
+          <button class="btn" onclick="exportarReporteKPIsExcel()" title="Descargar reporte de KPIs en Excel">📊 Reporte Excel</button>
+        ` : ''}
+        <button class="btn" onclick="modalAdminDatos()" title="Vaciar datos de muestra o restaurarlos">⚙ Datos del tablero</button>
+        <button class="btn btn-primary" onclick="modalNuevoProyecto('${areaActiva}')">+ Nuevo proyecto</button>
+      </div>
     </div>
-    <div class="flex-gap">
-      ${(!esFab && puedeImportarProyecto()) ? `
-        <button class="btn btn-primary" onclick="modalImportarProyecto()" title="Crea o actualiza un proyecto desde el documento madre Project Delivery (Excel)">📥 Importar proyecto desde Excel</button>
-      ` : ''}
-      ${(!esFab && (esAdministrador() || ROLES_VER_ACTIVIDAD.includes(DB.role))) ? `
-        <button class="btn" onclick="exportarReporteKPIsPDF()" title="Descargar reporte de KPIs en PDF, para la reunión">📄 Reporte PDF</button>
-        <button class="btn" onclick="exportarReporteKPIsExcel()" title="Descargar reporte de KPIs en Excel">📊 Reporte Excel</button>
-      ` : ''}
-      <button class="btn" onclick="modalAdminDatos()" title="Vaciar datos de muestra o restaurarlos">⚙ Datos del tablero</button>
-      <button class="btn btn-primary" onclick="modalNuevoProyecto('${areaActiva}')">+ Nuevo proyecto</button>
-    </div>
+    <div class="dsh-banner-art" aria-hidden="true"><span></span><span></span><span></span></div>
   </div>
 
   ${(() => {
@@ -4002,39 +4137,53 @@ function renderDashboard() {
     </div>`;
   })()}
 
-  <div class="grid grid-4">
-    <div class="card kpi"><div class="kpi-label">Proyectos en cartera</div><div class="kpi-value">${misProyectos.length}</div><div class="kpi-sub">${activos} marcados como activos</div></div>
-    <div class="card kpi"><div class="kpi-label">Compras pendientes</div><div class="kpi-value" style="color:var(--copper-dark)">${comprasPendientes}</div><div class="kpi-sub">ítems no recepcionados</div></div>
-    <div class="card kpi"><div class="kpi-label">Punch List abiertos</div><div class="kpi-value" style="color:var(--danger)">${punchAbiertos}</div><div class="kpi-sub">pendientes de cierre en terreno</div></div>
-    <div class="card kpi"><div class="kpi-label">Alertas long-lead</div><div class="kpi-value" style="color:${longLeadAlerta>0?'var(--danger)':'var(--ok)'}">${longLeadAlerta}</div><div class="kpi-sub">materiales críticos en riesgo</div></div>
+  <div class="dsh-kpis">
+    <div class="dsh-kpi dsh-k-azul"><div class="dsh-kico">${ico("capas")}</div><div><div class="dsh-kl">Proyectos en cartera</div><div class="dsh-kv">${misProyectos.length}</div><div class="dsh-ks">${activos} marcados como activos</div></div></div>
+    <div class="dsh-kpi dsh-k-naranja"><div class="dsh-kico">${ico("alerta")}</div><div><div class="dsh-kl">En riesgo</div><div class="dsh-kv" style="color:${enRiesgo ? 'var(--dsh-rojo)' : 'inherit'}">${enRiesgo}</div><div class="dsh-ks">${enAtencion} en atención · semáforo por desviación</div></div></div>
+    <div class="dsh-kpi dsh-k-celeste"><div class="dsh-kico">${ico("carro")}</div><div><div class="dsh-kl">Compras pendientes</div><div class="dsh-kv">${comprasPendientes}</div><div class="dsh-ks">${longLeadAlerta ? `<b style="color:var(--dsh-rojo)">${longLeadAlerta} alerta(s) long-lead</b>` : 'sin alertas long-lead'}</div></div></div>
+    <div class="dsh-kpi dsh-k-indigo"><div class="dsh-kico">${ico("check")}</div><div><div class="dsh-kl">Punch List abiertos</div><div class="dsh-kv">${punchAbiertos}</div><div class="dsh-ks">pendientes de cierre en terreno</div></div></div>
   </div>
 
-  <div class="section-label">Cartera de proyectos</div>
   ${misProyectos.length ? `
-  <div class="table-wrap">
-    <table>
-      <tr><th>Código</th><th>Proyecto</th><th>Cliente</th><th>PM</th><th>Avance</th><th>Semáforo</th><th>Posta actual</th><th></th></tr>
-      ${misProyectos.map(p => {
-        const posta = p.postas.find(t => t.estado==="En Progreso" || t.estado==="Bloqueado") || p.postas.slice().reverse().find(t => t.estado==="Completado");
-        const destino = p.modoCierre ? 'punch' : 'proyecto360';
-        return `<tr class="row-click" onclick="DB.proyectoActivo='${p.id}'; goTo('${destino}')">
-          <td class="mono">${p.codigo}</td>
-          <td style="max-width:230px">${p.modoCierre?'<span title="Proyecto en cierre">🏁</span> ':''}${p.tipo==='fabricacion'?'<span title="Fabricación">🔧</span> ':''}${p.nombre}</td>
-          <td>${p.cliente}</td>
-          <td>${p.pm}</td>
-          <td style="min-width:120px">
-            <div class="flex-between small"><span>${p.avanceCache}%</span></div>
-            <div class="progressbar thin"><span style="width:${p.avanceCache}%"></span></div>
-          </td>
-          <td>${badgeSemaforo(p.semaforoCache)}</td>
-          <td class="small">${p.modoCierre ? `Punch List: ${avancePunchProyecto(p)}% completado` : (posta ? `#${posta.numero} · ${posta.nombre}` : '—')}</td>
-          <td class="flex-gap">
-            <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); DB.proyectoActivo='${p.id}'; goTo('${destino}')">Ver →</button>
-            <button class="btn btn-sm" onclick="event.stopPropagation(); modalEditarProyecto('${p.id}')" title="Editar datos generales">✎</button>
-          </td>
-        </tr>`;
-      }).join('')}
-    </table>
+  <div class="dsh-two">
+    <div class="dsh-card">
+      <div class="dsh-ch"><h3>${ico("capas")} Portafolio de proyectos</h3></div>
+      <div class="dsh-tw"><table class="dsh-table">
+        <thead><tr><th>Código</th><th>Proyecto</th><th>Responsable</th><th>Avance</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        ${misProyectos.map(p => {
+          const posta = p.postas.find(t => t.estado==="En Progreso" || t.estado==="Bloqueado") || p.postas.slice().reverse().find(t => t.estado==="Completado");
+          const destino = p.modoCierre ? 'punch' : 'proyecto360';
+          return `<tr class="row-click" onclick="DB.proyectoActivo='${p.id}'; goTo('${destino}')">
+            <td><span class="dsh-code">${escaparHtml(p.codigo)}</span></td>
+            <td class="dsh-pn">${p.tipo==='fabricacion'?'🔧 ':''}${escaparHtml(p.nombre)}<div class="dsh-sub">${escaparHtml(p.cliente || "")} · ${p.modoCierre ? `Punch List: ${avancePunchProyecto(p)}%` : (posta ? `Posta #${posta.numero} ${escaparHtml(posta.nombre)}` : '—')}</div></td>
+            <td class="dsh-resp">${ico("user")} ${escaparHtml(p.pm || "—")}</td>
+            <td style="min-width:110px"><div class="dsh-av">${Math.round(p.avanceCache)}%</div><div class="dsh-bar"><span style="width:${p.avanceCache}%"></span></div></td>
+            <td>${estadoDash(p)}</td>
+            <td><button class="dsh-kebab" onclick="event.stopPropagation(); modalEditarProyecto('${p.id}')" title="Editar datos generales">✎</button></td>
+          </tr>`;
+        }).join('')}
+        </tbody></table></div>
+    </div>
+    <div class="dsh-card">
+      <div class="dsh-ch"><h3>${ico("pulso")} Actividad reciente</h3></div>
+      <div class="dsh-act">
+        ${acts.length ? acts.map(h => { const [c, ic] = actIco(h); return `<div class="dsh-a"><span class="dsh-ai dsh-ai-${c}">${ico(ic)}</span><div><div class="dsh-at"><b>${escaparHtml(h.accion || "Cambio")}</b><span>${escaparHtml(String(h.fecha || "").slice(5))}</span></div><div class="dsh-ad">${escaparHtml(h.detalle || h.proyecto || "")}</div></div></div>`; }).join("") : '<div class="hint">Aún no hay actividad registrada.</div>'}
+      </div>
+      <a class="dsh-link" href="#" onclick="goTo('actividad'); return false;">Ver toda la actividad →</a>
+    </div>
+  </div>
+
+  <div class="dsh-two dsh-two-b">
+    <div class="dsh-card">
+      <div class="dsh-ch"><h3>${ico("barras")} Avance por proyecto</h3></div>
+      <div class="dsh-hbars">${rotulo.slice(0, 8).map(p => `<div class="dsh-hb"><span class="dsh-hbl" title="${escaparHtml(p.nombre)}">${escaparHtml(p.codigo)}</span><div class="dsh-bar dsh-bar-l"><span style="width:${p.avanceCache}%"></span></div><b>${Math.round(p.avanceCache)}%</b></div>`).join("")}</div>
+    </div>
+    <div class="dsh-card">
+      <div class="dsh-ch"><h3>Estado de proyectos</h3></div>
+      <div class="dsh-donut-w"><div class="dsh-donut" style="background:${conic}"><div><b>${misProyectos.length}</b><span>Proyectos</span></div></div>
+        <ul class="dsh-leg"><li><i style="background:var(--ok)"></i>En ejecución<b>${enVerde}</b><em>(${pct(enVerde)} %)</em></li><li><i style="background:var(--dsh-or)"></i>En atención<b>${enAtencion}</b><em>(${pct(enAtencion)} %)</em></li><li><i style="background:var(--dsh-rojo)"></i>En riesgo<b>${enRiesgo}</b><em>(${pct(enRiesgo)} %)</em></li></ul></div>
+    </div>
   </div>` : `<div class="empty-state card">
       <p>Aún no hay proyectos de ${esFab?'fabricación':'esta área'} en el tablero.</p>
       <button class="btn btn-primary" style="margin-top:10px;" onclick="modalNuevoProyecto('${areaActiva}')">+ Crear el primer proyecto</button>
@@ -18486,7 +18635,7 @@ function fabHtmlOrden(o) {
     <div class="hint" style="margin-bottom:8px">Con el factor 1,12 del Excel se contarían ${_fabNum(estimado, 2)} m; el consumo real de barras es ${_fabNum(real, 1)} m.</div>
     <h3>PCL · plan de corte</h3>${perfiles || '<div class="hint">Sin perfiles.</div>'}${acc}`;
 }
-function renderFabricacion() {
+function renderFabListas() {
   if (areaActiva !== "fabricacion") return '<div class="card"><b>Este módulo es del área Fabricación.</b><div class="hint">Cambia a «🔧 Fabricación» en la parte superior del menú.</div></div>';
   fabIniciar();
   const ed = puedeEditarFab();
@@ -18736,11 +18885,14 @@ function shell() {
           </div>
         </div>
         <div class="topbar-right" style="position:relative;">
+          <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="tbBuscar" placeholder="Buscar en el menú… " oninput="tbBuscarMenu(this.value)" autocomplete="off"><kbd>Ctrl+K</kbd></div>
+          <span class="tb-live"><i></i>Colaborativo en tiempo real</span>
           <div id="conectadosBadge"></div>
           <div id="panelConectados"></div>
           <div id="syncIndicator"></div>
           <button class="btn btn-sm" onclick="sincronizarDesdeServidor(false); toast('Buscando cambios de otros colaboradores…','ok');" title="Sincronizar ahora">⟳ Actualizar</button>
           <div class="tag-role" style="padding:6px 10px;">${DB.usuario} · ${DB.role}</div>
+          <div class="tb-avatar" title="${escaparHtml(DB.usuario)}">${escaparHtml(String(DB.usuario||"?").split(/\s+/).map(x=>x[0]||"").join("").slice(0,2).toUpperCase())}</div>
         </div>
       </div>
       <div class="content" id="content"></div>
@@ -18753,6 +18905,16 @@ function shell() {
   renderPanelConectados();
 }
 
+function tbBuscarMenu(v) {
+  const n = document.getElementById("navBuscador");
+  if (n) { n.value = v; try { navBuscar(v); } catch(e) {} }
+}
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+    const t = document.getElementById("tbBuscar");
+    if (t) { e.preventDefault(); t.focus(); t.select(); }
+  }
+});
 function toggleSidebarMobile() {
   document.querySelector('.sidebar')?.classList.toggle('sidebar-open');
   document.getElementById('sidebarOverlay')?.classList.toggle('show');
@@ -18795,8 +18957,8 @@ function renderAll() {
     dashboard: renderDashboard, miPanel: renderMiPanel, panelEquipo: renderPanelEquipo, bodegaGeneral: renderBodegaGeneral, personal: renderPersonal, proyecto360: renderProyecto360, planificacion: renderPlanificacion, compras: renderCompras,
     presupuesto: renderPresupuesto, bodega: renderBodega, reporteMateriales: renderReporteMateriales, comprasDirectas: renderComprasDirectas, punch: renderPunch, requerimientos: renderRequerimientos, galeria: renderGaleria, cuadroCarga: renderCuadroCarga,
     recepciones: renderRecepciones, resumenOC: renderResumenOC, panol: renderPanol, acuerdos: renderAcuerdos, informesAdmin: renderInformesAdmin, protocolos: renderProtocolos, finSemana: renderFinSemana, kickoff: renderKickoff, tallerPrograma: renderTallerPrograma,
-    fabricacion: renderFabricacion, terminados: renderTerminados, costosMO: renderCostosMO, costosProyecto: renderCostosProyecto, adicionales: renderAdicionales, comprasFlujo: renderComprasFlujo, horasExtra: renderHorasExtra, stockProc: renderStockProc,
-    reaperturas: renderReaperturas, cartaGantt: renderCartaGantt, fabricacion: renderFabricacion, copiloto: renderCopiloto, auditoria: renderAuditoria, actividad: renderActividad, respaldos: renderRespaldos,
+    fabricacion: renderFabListas, terminados: renderTerminados, costosMO: renderCostosMO, costosProyecto: renderCostosProyecto, adicionales: renderAdicionales, comprasFlujo: renderComprasFlujo, horasExtra: renderHorasExtra, stockProc: renderStockProc,
+    reaperturas: renderReaperturas, cartaGantt: renderCartaGantt, copiloto: renderCopiloto, auditoria: renderAuditoria, actividad: renderActividad, respaldos: renderRespaldos,
   };
   const target = document.getElementById("page-"+currentPage);
   if (target && renderers[currentPage]) {

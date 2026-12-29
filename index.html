@@ -1117,7 +1117,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.50.1";
+const APP_VERSION = "3.50.2";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18303,7 +18303,7 @@ function fabMetrosPack(prod) {
 
 /* ---------- Cálculo de una orden ---------- */
 function fabCalcular(o) {
-  const prod = FAB.productos[o.productoId], cant = Number(o.cantidad) || 1;
+  const prod = o.productoInline || FAB.productos[o.productoId], cant = Number(o.cantidad) || 1;
   const cfg = FAB.cfg;
   const grupos = {}, acc = {};
   if (prod) {
@@ -18336,7 +18336,7 @@ function fabNormalizar(v) {
   Object.keys(v.retazos || {}).forEach(id => { if (v.retazos[id]) FAB.retazos[id] = Object.assign({}, v.retazos[id], { id }); });
   Object.keys(v.ordenes || {}).forEach(id => { const o = v.ordenes[id]; if (!o) return;
     const r = o.resultado || { perfiles: [], accesorios: [], errores: [] };
-    FAB.ordenes[id] = Object.assign({}, o, { id, resultado: { errores: _fabArr(r.errores), accesorios: _fabArr(r.accesorios),
+    FAB.ordenes[id] = Object.assign({}, o, { id, productoInline: o.productoInline ? Object.assign({}, o.productoInline, { perfiles: _fabArr(o.productoInline.perfiles), accesorios: _fabArr(o.productoInline.accesorios) }) : null, resultado: { errores: _fabArr(r.errores), accesorios: _fabArr(r.accesorios),
       perfiles: _fabArr(r.perfiles).map(g => Object.assign({}, g, { piezas: _fabArr(g.piezas), barras: _fabArr(g.barras).map(b => Object.assign({}, b, { cortes: _fabArr(b.cortes) })) })) } }); });
   FAB.cfg = Object.assign({}, FAB_CFG_DEF, v.cfg || {});
 }
@@ -18420,7 +18420,6 @@ function fabIco(n) {
 function fabModalOrden() {
   if (!fabSoloEditores()) return;
   const prods = Object.values(FAB.productos);
-  if (!prods.length) { toast("Primero crea un producto tipo.", "danger"); fabVista = "productos"; renderAll(); return; }
   const fila = (ico, lbl, req, campo) => `<div class="fabm-row"><div class="fabm-chip">${fabIco(ico)}</div><div class="fabm-f"><label>${lbl}${req ? ' <i>*</i>' : ""}</label>${campo}</div></div>`;
   openModal(`<div class="fabm-head"><div class="fabm-hico">${fabIco("fabrica")}</div><div class="fabm-sep"></div><h3>Nueva Orden de Fabricación</h3><div class="fabm-of">${fabIco("clip")}<span>OF</span></div></div>
     <div class="fabm-main">
@@ -18434,8 +18433,17 @@ function fabModalOrden() {
         ${fila("user", "Cliente", true, `<input type="text" id="foCli" placeholder="Cliente">`)}
         ${fila("tag", "Referencia", false, `<input type="text" id="foRef" placeholder="Ej: Mesa de trabajo PG40">`)}
         <div class="fabm-two fabm-prod">
-          ${fila("caja", "Producto tipo", true, `<select id="foProd">${prods.map(p => `<option value="${p.id}">${escaparHtml(p.nombre)}</option>`).join("")}</select>`)}
+          ${fila("caja", "Producto", true, `<select id="foProd" onchange="fabProdCambio(this.value)">${prods.map(p => `<option value="${p.id}">${escaparHtml(p.nombre)}</option>`).join("")}<option value="__nuevo"${prods.length ? "" : " selected"}>➕ Nuevo (pegar lista)…</option></select>`)}
           ${fila("cajas", "Cantidad", true, `<input type="number" id="foCant" value="1" min="1" step="1">`)}
+        </div>
+        <div id="foNuevoBox" style="display:${prods.length ? "none" : "block"};margin:2px 0 8px">
+          <input type="text" id="foNNombre" placeholder="Nombre del producto (ej: Mesa de trabajo PG40 1200x700)" style="width:100%;margin-bottom:6px">
+          <label class="field-label">Perfiles por unidad — SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas</label>
+          <textarea id="foNPerfiles" rows="5" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4"></textarea>
+          <label class="field-label">Accesorios por unidad (opcional) — SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad</label>
+          <textarea id="foNAcc" rows="3" style="width:100%;font-family:monospace;font-size:12px"></textarea>
+          <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="foNGuardar" checked> Guardar también como producto tipo</label>
+          <div class="hint">Se puede pegar directo desde Excel.</div>
         </div>
         <div class="fabm-chk"><label><input type="checkbox" id="foRetazos" checked><span class="fabm-ico">${fabIco("reciclar")}</span> Usar retazos guardados</label><span class="fabm-info" title="Se ocupan primero los retazos guardados del mismo perfil; solo después se abren barras nuevas.">${fabIco("info")}</span></div>
         <div class="fabm-btns"><button class="fabm-cancel" onclick="closeModal()">${fabIco("x")} Cancelar</button><button class="fabm-go" onclick="fabCrearOrden()">${fabIco("calc")} Calcular</button></div>
@@ -18443,6 +18451,7 @@ function fabModalOrden() {
     </div>`, 880);
   const m = document.querySelector("#modalRoot .modal"); if (m) m.classList.add("fabm");
 }
+function fabProdCambio(v) { const b = document.getElementById('foNuevoBox'); if (b) b.style.display = v === '__nuevo' ? 'block' : 'none'; }
 async function fabCrearOrden() {
   if (!fabSoloEditores()) return;
   const v = id => document.getElementById(id).value.trim();
@@ -18451,9 +18460,22 @@ async function fabCrearOrden() {
   if (!v("foCli")) { toast("Indica el cliente.", "danger"); return; }
   if (!(cant > 0)) { toast("La cantidad debe ser mayor a 0.", "danger"); return; }
   const id = "o" + Date.now().toString(36);
+  let productoInline = null, productoId = v("foProd");
+  if (productoId === "__nuevo") {
+    const perfiles = fabParseLineas(document.getElementById("foNPerfiles").value, "perfil"), accesorios = fabParseLineas(document.getElementById("foNAcc").value, "acc");
+    if (!perfiles.length && !accesorios.length) { toast("Pega al menos un perfil (SKU, descripción, largo, piezas) o un accesorio.", "danger"); return; }
+    const nombre = v("foNNombre") || ("Producto " + v("foProy").toUpperCase());
+    productoInline = { id: "", nombre, skuPack: "", perfiles, accesorios };
+    if (document.getElementById("foNGuardar").checked) {
+      productoId = "p" + Date.now().toString(36); productoInline.id = productoId; FAB.productos[productoId] = productoInline;
+      try { await fabRef.child('productos/' + productoId).set(_fabLimpio(productoInline)); } catch (e) { toast("No se pudo guardar el producto: " + e.message, "danger"); }
+      productoInline = null;
+    } else productoId = "";
+  }
   const sis = v("foSis") === "__otro" ? v("foSisOtro") : v("foSis");
   const o = { id, proyecto: v("foProy").toUpperCase(), sistema: sis || "MAS", rev: v("foRev") || "A", cliente: v("foCli"), referencia: v("foRef"),
-    productoId: v("foProd"), cantidad: cant, usarRetazos: document.getElementById("foRetazos").checked, estado: "calculada", fecha: hoyISO(), creadoPor: DB.usuario || "" };
+    productoId, cantidad: cant, usarRetazos: document.getElementById("foRetazos").checked, estado: "calculada", fecha: hoyISO(), creadoPor: DB.usuario || "" };
+  if (productoInline) o.productoInline = productoInline;
   fabNumeros(o); fabCalcular(o); FAB.ordenes[id] = o; fabOrdenSel = id;
   try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
   closeModal(); renderAll();
@@ -18581,7 +18603,7 @@ function fabKpiHtml(o) {
 }
 function fabImprimir(id) {
   const o = FAB.ordenes[id]; if (!o) return;
-  const cfg = FAB.cfg, res = o.resultado, K = fabKpis(o), prod = (FAB.productos[o.productoId] || {}).nombre || "";
+  const cfg = FAB.cfg, res = o.resultado, K = fabKpis(o), prod = (o.productoInline || FAB.productos[o.productoId] || {}).nombre || "";
   const bloques = res.perfiles.map(g => `<h2>${escaparHtml(g.sku)} · ${escaparHtml(g.desc)}</h2>` + g.barras.map((b, i) => `
     <div class="barra"><div class="bh"><b>BARRA ${i + 1} de ${g.barras.length} — ${b.tipo === "retazo" ? "RETAZO " + escaparHtml(b.origenId) + " (" + b.base + " mm)" : "NUEVA " + b.base + " mm"}</b>
       <span>${b.sobrante > 0 ? "SOBRANTE " + b.sobrante + " mm → " + (b.decision === "guardar" ? "GUARDAR" + (b.retazoNuevo ? " (" + escaparHtml(b.retazoNuevo) + ")" : "") : "DESCARTAR") : "SIN SOBRANTE"}</span></div>
@@ -18626,7 +18648,7 @@ function fabHtmlOrden(o) {
     </div>`).join("");
   const acc = `<div class="card"><b>APL · ${escaparHtml(o.nroAPL)}</b> — accesorios para el armado<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Descripción</th><th style="text-align:right">Cant. total</th><th>Unidad</th></tr></thead><tbody>
     ${res.accesorios.map(a => `<tr><td>${escaparHtml(a.sku)}</td><td>${escaparHtml(a.desc)}</td><td style="text-align:right">${_fabNum(a.cant, 2)}</td><td>${escaparHtml(a.unidad)}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin accesorios.</td></tr>'}</tbody></table></div></div>`;
-  return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
+  return `<div class="page-head"><div><h1>${escaparHtml(o.nroPCL)}</h1><div class="page-desc">${escaparHtml(o.referencia || "")} · ${escaparHtml(o.cliente || "")} · ${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "producto eliminado")} · ${conf ? "✔ confirmada " + escaparHtml(o.fechaConfirmacion || "") : "borrador"}</div></div>
     <div class="flex-gap"><button class="btn" onclick="fabOrdenSel=null;renderAll()">‹ Volver</button>
     <button class="btn" onclick="fabExcel('${o.id}')">⬇ Excel</button><button class="btn" onclick="fabPDF('${o.id}')">⬇ PDF</button><button class="btn btn-primary" onclick="fabImprimir('${o.id}')">🖨 Hoja de taller</button>
     ${ed && !conf ? `<button class="btn" onclick="fabRecalcular('${o.id}')">↻ Recalcular</button><button class="btn btn-primary" onclick="fabConfirmar('${o.id}')">Confirmar orden</button><button class="btn btn-danger" onclick="fabEliminarOrden('${o.id}')">Eliminar</button>` : ""}</div></div>
@@ -18666,7 +18688,7 @@ function renderFabListas() {
     const os = Object.values(FAB.ordenes).sort((a, b) => (b.fecha || "") < (a.fecha || "") ? -1 : 1);
     cuerpo = (ed ? '<div style="margin-bottom:10px"><button class="btn btn-primary" onclick="fabModalOrden()">+ Nueva orden</button></div>' : "") +
       `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>PCL</th><th>APL</th><th>Proyecto</th><th>Producto</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>
-      ${os.map(o => `<tr style="cursor:pointer" onclick="fabOrdenSel='${o.id}';renderAll()"><td><b>${escaparHtml(o.nroPCL)}</b></td><td>${escaparHtml(o.nroAPL)}</td><td>${escaparHtml(o.proyecto)}</td><td>${o.cantidad} × ${escaparHtml((FAB.productos[o.productoId] || {}).nombre || "—")}</td><td>${o.estado === "confirmada" ? "✔ Confirmada" : "Borrador"}</td><td>${escaparHtml(o.fecha || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">Aún no hay órdenes.</td></tr>'}</tbody></table></div>`;
+      ${os.map(o => `<tr style="cursor:pointer" onclick="fabOrdenSel='${o.id}';renderAll()"><td><b>${escaparHtml(o.nroPCL)}</b></td><td>${escaparHtml(o.nroAPL)}</td><td>${escaparHtml(o.proyecto)}</td><td>${o.cantidad} × ${escaparHtml((o.productoInline || FAB.productos[o.productoId] || {}).nombre || "—")}</td><td>${o.estado === "confirmada" ? "✔ Confirmada" : "Borrador"}</td><td>${escaparHtml(o.fecha || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="hint">Aún no hay órdenes.</td></tr>'}</tbody></table></div>`;
   }
   const tab = (id, t) => `<button class="btn btn-sm ${fabVista === id ? "btn-primary" : ""}" onclick="fabVista='${id}';fabOrdenSel=null;renderAll()">${t}</button>`;
   return `<div class="page-head"><div><h1>Fabricación · APL / PCL</h1><div class="page-desc">Se calcula el plan de corte de perfiles (barra de ${FAB.cfg.barraMm / 1000} m, sierra ${FAB.cfg.sierraMm} mm) y el listado de accesorios; los retazos quedan enumerados.</div></div></div>

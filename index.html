@@ -1047,6 +1047,15 @@ th{background:#f5f8fc;color:#5b6b82;}
 .b-blue,.b-lista{background:var(--blueprint-light);color:var(--blueprint);} .b-blue .dot,.b-lista .dot{background:var(--blueprint);}
 .modal{border-radius:18px;}
 .toast{border-radius:12px;}
+.fgrid{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:4px 0 6px;background:#fff}
+.fgrid table{border-collapse:collapse;width:100%;font-size:12px}
+.fgrid th{position:sticky;top:0;background:#eef2f8;font-size:10.5px;padding:6px 6px;text-align:left;z-index:1}
+.fgrid td{padding:0;border-bottom:1px solid #eef1f5;border-right:1px solid #f1f3f7}
+.fgrid input{width:100%;border:none;background:transparent;padding:6px 7px;font:inherit;outline:none}
+.fgrid input:focus{background:#fff6e8;box-shadow:inset 0 0 0 2px var(--copper)}
+.fgrid .fg-n{color:#94a3b8;text-align:center;padding:0 6px;font-size:10.5px;width:26px}
+.fgrid .fg-bad{background:#fdeeee}
+.fgrid .fg-x{border:none;background:transparent;color:#94a3b8;cursor:pointer;padding:4px 8px}.fgrid .fg-x:hover{color:#c4262c}
 /* --- Panel (dashboard) --- */
 .dsh-banner{position:relative;overflow:hidden;border-radius:18px;padding:26px 30px;margin-bottom:20px;color:#fff;
   background:linear-gradient(110deg,#0b2545 0%,#13417a 55%,#1f6fd1 100%);box-shadow:var(--shadow);display:flex;gap:20px;justify-content:space-between;align-items:center;}
@@ -1117,7 +1126,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.51.0";
+const APP_VERSION = "3.51.1";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -18370,12 +18379,11 @@ function fabModalProducto(id) {
   openModal(`<h3 style="margin-top:0">${id ? "Editar" : "Nuevo"} producto tipo</h3>
     <label class="field-label">Nombre</label><input type="text" id="fpNombre" value="${escaparHtml(p.nombre)}" placeholder="Ej: Mesa de trabajo PG40 1200x700">
     <label class="field-label">SKU del pack en Bsale (opcional)</label><input type="text" id="fpPack" value="${escaparHtml(p.skuPack || "")}" placeholder="Ej: CL455-01-01">
-    <label class="field-label">Perfiles por unidad — una línea por largo: SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas</label>
-    <textarea id="fpPerfiles" rows="7" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
-    <label class="field-label">Accesorios por unidad: SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad</label>
-    <textarea id="fpAcc" rows="7" style="width:100%;font-family:monospace;font-size:12px" placeholder="3.21.40.4040.STD&#9;Escuadra de fundición&#9;46&#9;set">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
+    <label class="field-label">Perfiles por unidad</label><div id="fpGP"></div><textarea id="fpPerfiles" style="display:none">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
+    <label class="field-label">Accesorios por unidad</label><div id="fpGA"></div><textarea id="fpAcc" style="display:none">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
     <div class="hint">Se puede pegar directo desde Excel (columnas separadas por tabulación).</div>
-    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarProducto('${id || ""}')">Guardar</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 760);
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarProducto('${id || ""}')">Guardar</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 900);
+  fabGridMontar("fpPerfiles", "fpGP", "perfil"); fabGridMontar("fpAcc", "fpGA", "acc");
 }
 async function fabGuardarProducto(id) {
   if (!fabSoloEditores()) return;
@@ -18439,14 +18447,9 @@ function fabModalOrden() {
         </div>
         <div id="foNuevoBox" style="display:${prods.length ? "none" : "block"};margin:2px 0 8px">
           <input type="text" id="foNNombre" placeholder="Nombre del producto (ej: Mesa de trabajo PG40 1200x700)" style="width:100%;margin-bottom:6px">
-          <div id="foBomVista" style="margin-top:6px"></div>
-          <details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:#1f5fb8">✎ Ver o editar la lista (texto)</summary>
-          <label class="field-label">Perfiles por unidad — SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas</label>
-          <textarea id="foNPerfiles" rows="5" oninput="fabBomVista()" style="width:100%;font-family:monospace;font-size:12px" placeholder="1.11.40.040080.06H&#9;Perfil PG40 40x80&#9;660&#9;4"></textarea>
-          <label class="field-label">Accesorios por unidad (opcional) — SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad</label>
-          <textarea id="foNAcc" rows="3" oninput="fabBomVista()" style="width:100%;font-family:monospace;font-size:12px"></textarea>
-          <div class="hint">Se puede pegar directo desde Excel.</div>
-          </details>
+          <details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px;color:#1f5fb8">Ver el BOM total (× cantidad de la orden)</summary><div id="foBomVista" style="margin-top:6px"></div></details>
+          <label class="field-label">Perfiles por unidad</label><div id="foGP"></div><textarea id="foNPerfiles" oninput="fabBomVista()" style="display:none"></textarea>
+          <label class="field-label">Accesorios por unidad (opcional)</label><div id="foGA"></div><textarea id="foNAcc" oninput="fabBomVista()" style="display:none"></textarea>
           <label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="foNGuardar" checked> Guardar también como producto tipo</label>
         </div>
         <div class="fabm-chk"><label><input type="checkbox" id="foRetazos" checked><span class="fabm-ico">${fabIco("reciclar")}</span> Usar retazos guardados</label><span class="fabm-info" title="Se ocupan primero los retazos guardados del mismo perfil; solo después se abren barras nuevas.">${fabIco("info")}</span></div>
@@ -18454,6 +18457,7 @@ function fabModalOrden() {
       </div>
     </div>`, 880);
   const m = document.querySelector("#modalRoot .modal"); if (m) m.classList.add("fabm");
+  fabGridMontar("foNPerfiles", "foGP", "perfil"); fabGridMontar("foNAcc", "foGA", "acc");
 }
 /* ---------- Subir Excel con el BOM ----------
    Lee la hoja que tenga columnas ITEM / DESCRIPCION / LARGO / BARRAS (o CANT.). Las filas con "Manual" (o un título sin código)
@@ -18502,7 +18506,7 @@ async function fabSubirExcel(inp) {
     set("foNNombre", bom.meta.referencia || file.name.replace(/\.[^.]+$/, ""));
     if (!document.getElementById("foCli").value && bom.meta.cliente && bom.meta.cliente !== "0") set("foCli", bom.meta.cliente);
     if (!document.getElementById("foRef").value && bom.meta.referencia) set("foRef", bom.meta.referencia);
-    fabBomVista(bom.avisos);
+    fabGridRecargar("foGP"); fabGridRecargar("foGA"); fabBomVista(bom.avisos);
     toast("BOM leído: " + bom.perfiles.length + " líneas de perfil y " + bom.accesorios.length + " accesorios. Revísalo y pulsa Calcular.", "ok");
   } catch (e) { toast("No se pudo leer el Excel: " + e.message, "danger"); }
   inp.value = "";
@@ -18629,11 +18633,10 @@ function fabModalBom(id) {
   openModal(`<h3 style="margin-top:0">Editar BOM de ${escaparHtml(o.nroPCL)}</h3>
     <div class="hint">Este cambio solo afecta a esta orden (no modifica el producto tipo guardado).</div>
     <label class="field-label">Cantidad de unidades</label><input type="number" id="ebCant" min="1" step="1" value="${o.cantidad}">
-    <label class="field-label">Perfiles por unidad — SKU ⇥ Descripción ⇥ Largo (mm) ⇥ Piezas ⇥ Subconjunto</label>
-    <textarea id="ebPerf" rows="8" style="width:100%;font-family:monospace;font-size:12px">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
-    <label class="field-label">Accesorios por unidad — SKU ⇥ Descripción ⇥ Cantidad ⇥ Unidad ⇥ Subconjunto</label>
-    <textarea id="ebAcc" rows="6" style="width:100%;font-family:monospace;font-size:12px">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
-    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarBom('${id}')">Guardar y recalcular</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 760);
+    <label class="field-label">Perfiles por unidad</label><div id="ebGP"></div><textarea id="ebPerf" style="display:none">${escaparHtml(fabLineasTxt(p.perfiles, "perfil"))}</textarea>
+    <label class="field-label">Accesorios por unidad</label><div id="ebGA"></div><textarea id="ebAcc" style="display:none">${escaparHtml(fabLineasTxt(p.accesorios, "acc"))}</textarea>
+    <div class="flex-gap" style="margin-top:12px"><button class="btn btn-primary" onclick="fabGuardarBom('${id}')">Guardar y recalcular</button><button class="btn" onclick="closeModal()">Cancelar</button></div>`, 900);
+  fabGridMontar("ebPerf", "ebGP", "perfil"); fabGridMontar("ebAcc", "ebGA", "acc");
 }
 async function fabGuardarBom(id) {
   const o = FAB.ordenes[id]; if (!o || o.estado !== "calculada" || !fabSoloEditores()) return;
@@ -18645,6 +18648,50 @@ async function fabGuardarBom(id) {
   fabNumeros(o); fabCalcular(o); fabLog(o, "calculada", "calculada", "BOM editado (" + perfiles.length + " perfiles, " + accesorios.length + " accesorios, ×" + cant + ")");
   try { await fabRef.child('ordenes/' + id).set(_fabLimpio(o)); toast("BOM actualizado y orden recalculada.", "ok"); } catch (e) { toast("No se pudo guardar: " + e.message, "danger"); }
   closeModal(); renderAll();
+}
+/* ---------- Grilla de celdas para el BOM (reemplaza al texto plano) ----------
+   Cada grilla se sincroniza con un <textarea> oculto (SKU⇥Desc⇥…): el resto del módulo sigue leyendo ese texto. Admite pegar desde Excel. */
+const FABGRID = {};
+const FABGRID_COLS = { perfil: [["SKU / Item", 130, "text"], ["Descripción", 190, "text"], ["Largo (mm)", 70, "number"], ["Piezas", 56, "number"], ["Subconjunto", 120, "text"]],
+                       acc: [["SKU / Item", 130, "text"], ["Descripción", 190, "text"], ["Cantidad", 70, "number"], ["Unidad", 56, "text"], ["Subconjunto", 120, "text"]] };
+function fabGridMontar(taId, boxId, tipo) {
+  const ta = document.getElementById(taId), box = document.getElementById(boxId); if (!ta || !box) return;
+  ta.style.display = "none"; FABGRID[boxId] = { ta: taId, tipo, rows: [] }; fabGridRecargar(boxId);
+}
+function fabGridRecargar(boxId) {
+  const g = FABGRID[boxId]; if (!g) return; const ta = document.getElementById(g.ta); if (!ta) return;
+  g.rows = String(ta.value || "").split(/\r?\n/).filter(l => l.trim()).map(l => { const c = l.split("\t"); while (c.length < 5) c.push(""); return c.slice(0, 5); });
+  if (!g.rows.length) g.rows.push(["", "", "", "", ""]);
+  fabGridPintar(boxId);
+}
+function fabGridPintar(boxId) {
+  const g = FABGRID[boxId], box = document.getElementById(boxId); if (!g || !box) return;
+  const cols = FABGRID_COLS[g.tipo], subs = [...new Set(Object.values(FABGRID).flatMap(x => x.rows.map(r => r[4]).filter(Boolean)))];
+  const bad = r => (r[0] || r[1] || r[2] || r[3]) && (!r[0] || !(Number(String(r[2]).replace(",", ".")) > 0) || (g.tipo === "perfil" && !(Number(String(r[3]).replace(",", ".")) > 0)));
+  box.innerHTML = `<div class="fgrid"><table><thead><tr><th>#</th>${cols.map(c => `<th style="min-width:${c[1]}px">${c[0]}</th>`).join("")}<th></th></tr></thead><tbody>
+    ${g.rows.map((r, i) => `<tr class="${bad(r) ? "fg-bad" : ""}"><td class="fg-n">${i + 1}</td>${cols.map((c, j) => `<td><input ${c[2] === "number" ? 'inputmode="decimal"' : ""} ${j === 4 ? 'list="fgSubs"' : ""} value="${escaparHtml(r[j] || "")}" data-b="${boxId}" data-r="${i}" data-c="${j}" oninput="fabGridEd(this)" onpaste="fabGridPegar(event,this)" onkeydown="fabGridTecla(event,this)"></td>`).join("")}<td><button type="button" class="fg-x" title="Quitar fila" onclick="fabGridQuitar('${boxId}',${i})">✕</button></td></tr>`).join("")}
+    </tbody></table><datalist id="fgSubs">${subs.map(x => `<option value="${escaparHtml(x)}">`).join("")}</datalist></div>
+    <button type="button" class="btn btn-sm" onclick="fabGridAgregar('${boxId}')">+ Fila</button> <span class="hint">Se puede pegar un bloque copiado desde Excel en cualquier celda. Las filas incompletas (rojo) no se cuentan.</span>`;
+}
+function fabGridSync(boxId) {
+  const g = FABGRID[boxId], ta = document.getElementById(g.ta);
+  ta.value = g.rows.filter(r => r.some(x => String(x).trim())).map(r => r.map(x => String(x).replace(/[\t\r\n]+/g, " ").trim()).join("\t")).join("\n");
+  ta.dispatchEvent(new Event("input"));
+}
+function fabGridEd(el) { const g = FABGRID[el.dataset.b]; g.rows[+el.dataset.r][+el.dataset.c] = el.value; el.closest("tr").classList.toggle("fg-bad", false); fabGridSync(el.dataset.b); }
+function fabGridAgregar(boxId) { FABGRID[boxId].rows.push(["", "", "", "", ""]); fabGridPintar(boxId); const ins = document.querySelectorAll(`#${boxId} tbody tr:last-child input`); if (ins[0]) ins[0].focus(); }
+function fabGridQuitar(boxId, i) { const g = FABGRID[boxId]; g.rows.splice(i, 1); if (!g.rows.length) g.rows.push(["", "", "", "", ""]); fabGridPintar(boxId); fabGridSync(boxId); }
+function fabGridPegar(ev, el) {
+  const txt = (ev.clipboardData || window.clipboardData).getData("text"); if (!/[\t\n]/.test(txt.trim())) return; // un solo valor: pegado normal
+  ev.preventDefault(); const g = FABGRID[el.dataset.b]; let r0 = +el.dataset.r; const c0 = +el.dataset.c;
+  txt.replace(/\r/g, "").replace(/\n+$/, "").split("\n").forEach((l, k) => { const cel = l.split("\t"); while (g.rows.length <= r0 + k) g.rows.push(["", "", "", "", ""]);
+    cel.forEach((v, j) => { if (c0 + j < 5) g.rows[r0 + k][c0 + j] = v.trim(); }); });
+  fabGridPintar(el.dataset.b); fabGridSync(el.dataset.b);
+}
+function fabGridTecla(ev, el) {
+  if (ev.key !== "Enter") return; ev.preventDefault();
+  const nx = document.querySelector(`#${el.dataset.b} input[data-r="${+el.dataset.r + 1}"][data-c="${el.dataset.c}"]`);
+  if (nx) nx.focus(); else { fabGridAgregar(el.dataset.b); const n2 = document.querySelector(`#${el.dataset.b} input[data-r="${+el.dataset.r + 1}"][data-c="${el.dataset.c}"]`); if (n2) n2.focus(); }
 }
 function fabProdCambio(v) { const b = document.getElementById('foNuevoBox'); if (b) b.style.display = v === '__nuevo' ? 'block' : 'none'; }
 async function fabCrearOrden() {

@@ -1126,7 +1126,7 @@ th{background:#f5f8fc;color:#5b6b82;}
    para verificar a simple vista, mirando la esquina superior de la
    app, que el navegador está usando el archivo recién subido y no uno
    viejo guardado en caché. Se muestra en la barra superior. */
-const APP_VERSION = "3.51.1";
+const APP_VERSION = "3.52.0";
 const firebaseConfig = {
   apiKey: "AIzaSyCwK85DFAWcrJWqp4SDU0Z73AQC9NGfWMQ",
   authDomain: "alutipo-pmo.firebaseapp.com",
@@ -4153,6 +4153,13 @@ function renderDashboard() {
     <div class="dsh-kpi dsh-k-indigo"><div class="dsh-kico">${ico("check")}</div><div><div class="dsh-kl">Punch List abiertos</div><div class="dsh-kv">${punchAbiertos}</div><div class="dsh-ks">pendientes de cierre en terreno</div></div></div>
   </div>
 
+  ${(() => {
+    const g = {}; misProyectos.forEach(x => { if (x.programa) (g[x.programa] = g[x.programa] || []).push(x); });
+    const ks = Object.keys(g).filter(k => g[k].length > 1); if (!ks.length) return "";
+    return `<div class="dsh-card" style="margin-bottom:16px"><div class="dsh-ch"><h3>${ico("capas")} Programas</h3></div><div style="display:flex;gap:14px;flex-wrap:wrap">${ks.map(k => { const ps = g[k], av = Math.round(ps.reduce((a, x) => a + (x.avanceCache || 0), 0) / ps.length), rj = ps.filter(x => x.semaforoCache === "Rojo").length;
+      return `<div style="flex:1;min-width:280px;border:1px solid var(--line-soft);border-radius:12px;padding:12px 14px"><b>${escaparHtml(k)}</b> <span class="hint">· ${ps.length} proyectos${rj ? ' · <b style="color:var(--dsh-rojo)">' + rj + " en riesgo</b>" : ""}</span><div class="dsh-av" style="margin-top:6px">Avance promedio ${av}%</div><div class="dsh-bar"><span style="width:${av}%"></span></div>
+      <div class="small" style="margin-top:6px">${ps.map(x => `<a href="#" onclick="DB.proyectoActivo='${x.id}';goTo('proyecto360');return false;">${escaparHtml(x.codigo)}</a> ${Math.round(x.avanceCache || 0)}%`).join(" · ")}</div></div>`; }).join("")}</div></div>`;
+  })()}
   ${misProyectos.length ? `
   <div class="dsh-two">
     <div class="dsh-card">
@@ -12012,6 +12019,8 @@ function camposProyectoForm(p) {
     <input type="text" id="fNombre" placeholder="Ej: Modernización Sala Eléctrica" value="${p.nombre || ''}">
     <label class="field-label">Cliente</label>
     <input type="text" id="fCliente" placeholder="Ej: Codelco" value="${p.cliente || ''}">
+    <label class="field-label">Programa (opcional — agrupa proyectos hermanos, ej: CL511-01-A)</label>
+    <input type="text" id="fPrograma" placeholder="Ej: CL511-01-A" value="${escaparHtml(p.programa || '')}">
     <label class="field-label">Cliente final (opcional — si el cliente directo no es el dueño final)</label>
     <input type="text" id="fClienteFinal" placeholder="Ej: Greenvic" value="${p.clienteFinal || ''}">
     <label class="field-label">Jefe de Proyecto (PM)</label>
@@ -12032,6 +12041,7 @@ function leerCamposProyecto() {
     nombre: document.getElementById("fNombre").value.trim(),
     cliente: document.getElementById("fCliente").value.trim(),
     clienteFinal: document.getElementById("fClienteFinal").value.trim(),
+    programa: (document.getElementById("fPrograma") || {value:""}).value.trim(),
     pm: document.getElementById("fPm").value.trim(),
     fechaKickoff: document.getElementById("fFecha").value.trim(),
     presupuesto: document.getElementById("fPresupuesto").value.trim(),
@@ -12097,6 +12107,7 @@ function modalEditarProyecto(pid) {
     </div>
     <div class="modal-foot">
       <button class="btn btn-danger" onclick="if(confirm('¿Eliminar este proyecto para todo el equipo? Esta acción no se puede deshacer.')){ eliminarProyecto('${pid}'); closeModal(); goTo('dashboard'); }">Eliminar proyecto</button>
+      ${(p.tipo || "electrico") === "electrico" ? `<button class="btn" title="Crea un segundo proyecto a partir de este y reparte tareas del Gantt y cotizaciones" onclick="modalSepararProyecto('${pid}')">⑂ Separar en otro proyecto</button>` : ""}
       <button class="btn" onclick="closeModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="
         const d=leerCamposProyecto();
@@ -12704,6 +12715,64 @@ function renderKickoff(){
   return head+nav+cuerpo;
 }
 
+/* ---------- Separar un proyecto en dos (V3.52) ----------
+   Crea un proyecto nuevo (copia datos generales, Kick-off y CPM), le pasa las tareas de Gantt y cotizaciones elegidas y deja ambos con el mismo «Programa».
+   Antes descarga un respaldo JSON del proyecto de origen. Las cotizaciones se mueven con moverCotizacion() (incluye el stock de Bodega ya recibido). */
+function modalSepararProyecto(pid) {
+  const p = proy(pid); if (!p) return;
+  if (!esAdministrador() && DB.role !== "Jefe de Proyecto" && DB.role !== "Gerencia") { toast("Tu rol (" + DB.role + ") no puede separar proyectos.", "danger"); return; }
+  const tareas = exArr(p.planificacion), cots = exArr(p.cotizaciones);
+  openModal(`<div class="modal-head"><h3>Separar «${escaparHtml(p.codigo)}» en otro proyecto</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="hint">Se crea un proyecto nuevo y se le pasan solo los elementos que marques. <b>Lo que no marques queda en ${escaparHtml(p.codigo)}.</b> Antes se descarga un respaldo del proyecto actual.</div>
+      <label class="field-label">Código del proyecto nuevo *</label><input type="text" id="spCodigo" placeholder="Ej: CL511-11-A">
+      <label class="field-label">Nombre del proyecto nuevo *</label><input type="text" id="spNombre" placeholder="Ej: Baika T5S 6L TK — Main Line e Infeed">
+      <label class="field-label">Programa que une a ambos</label><input type="text" id="spPrograma" value="${escaparHtml(p.programa || p.codigo)}">
+      <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="spCopiaKO" checked> Copiar Kick-off y CPM al proyecto nuevo (queda como punto de partida)</label>
+      <h4 style="margin:14px 0 4px">Tareas de la Carta Gantt (${tareas.length})</h4>
+      <div class="flex-gap" style="margin-bottom:6px"><input type="text" id="spFiltro" placeholder="Marcar las que contengan… (ej: calibrador)" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();spMarcar()}"><button class="btn btn-sm" onclick="spMarcar()">Marcar</button><button class="btn btn-sm" onclick="spTodas(false)">Ninguna</button></div>
+      <div class="tbl-wrap" style="max-height:230px;overflow:auto"><table class="tbl"><thead><tr><th></th><th>Tarea</th><th>Fase</th><th>Responsable</th><th>Avance</th></tr></thead><tbody>
+        ${tareas.map(t => `<tr><td><input type="checkbox" class="spT" value="${t.id}"></td><td>${escaparHtml(t.nombre)}</td><td class="small">${escaparHtml(t.fase || "")}</td><td class="small">${escaparHtml(t.responsable || "")}</td><td class="small">${t.avance || 0}%</td></tr>`).join("") || '<tr><td colspan="5" class="hint">Sin tareas.</td></tr>'}
+      </tbody></table></div>
+      <h4 style="margin:14px 0 4px">Cotizaciones y compras (${cots.length})</h4>
+      <div class="tbl-wrap" style="max-height:170px;overflow:auto"><table class="tbl"><thead><tr><th></th><th>N°</th><th>Proveedor</th><th>Referencia</th></tr></thead><tbody>
+        ${cots.map(c => `<tr><td><input type="checkbox" class="spC" value="${escaparHtml(c.id)}"></td><td class="small">${escaparHtml(c.id)}</td><td>${escaparHtml(c.proveedor || "")}</td><td class="small">${escaparHtml(c.referencia || "")}</td></tr>`).join("") || '<tr><td colspan="4" class="hint">Sin cotizaciones.</td></tr>'}
+      </tbody></table></div>
+      <div class="hint" style="margin-top:6px">Compras directas, bodega y Punch List no se mueven aquí: se mantienen en ${escaparHtml(p.codigo)}.</div>
+    </div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="separarProyecto('${pid}')">Crear proyecto y mover lo marcado</button></div>`, 820);
+}
+function spMarcar() {
+  const q = (document.getElementById("spFiltro").value || "").trim().toLowerCase(); if (!q) return;
+  document.querySelectorAll(".spT").forEach(cb => { const tr = cb.closest("tr"); if (tr.innerText.toLowerCase().includes(q)) cb.checked = true; });
+}
+function spTodas(v) { document.querySelectorAll(".spT,.spC").forEach(cb => cb.checked = v); }
+function separarProyecto(pid) {
+  const p = proy(pid); if (!p) return;
+  const codigo = document.getElementById("spCodigo").value.trim(), nombre = document.getElementById("spNombre").value.trim(), programa = document.getElementById("spPrograma").value.trim();
+  if (!codigo || !nombre) { toast("Escribe el código y el nombre del proyecto nuevo.", "danger"); return; }
+  if (DB.proyectos.some(x => x.codigo === codigo)) { toast("Ya existe un proyecto con el código " + codigo + ".", "danger"); return; }
+  const idsT = [...document.querySelectorAll(".spT:checked")].map(x => Number(x.value)), idsC = [...document.querySelectorAll(".spC:checked")].map(x => x.value);
+  if (!confirm("Se creará " + codigo + " y se moverán " + idsT.length + " tareas y " + idsC.length + " cotizaciones desde " + p.codigo + ". Se descargará un respaldo antes. ¿Continuar?")) return;
+  try { const blob = new Blob([JSON.stringify(p, null, 1)], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "respaldo_" + p.codigo + "_" + hoyISO() + ".json"; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+  const r = crearProyecto({ codigo, nombre, cliente: p.cliente, clienteFinal: p.clienteFinal, programa, pm: p.pm, tipo: p.tipo || "electrico", prioridad: p.prioridad, criticidad: p.criticidad, fechaKickoff: p.fechaKickoff, presupuesto: 0 });
+  if (!r) return; const n = proy(r.id);
+  p.programa = programa;
+  if (document.getElementById("spCopiaKO").checked) { if (p.kickoff) n.kickoff = JSON.parse(JSON.stringify(p.kickoff)); if (p.cpm) n.cpm = JSON.parse(JSON.stringify(p.cpm)); }
+  // tareas de Gantt: se mueven con su id; las dependencias que cruzan de un proyecto al otro se quitan
+  const mover = new Set(idsT), movidas = exArr(p.planificacion).filter(t => mover.has(t.id));
+  p.planificacion = exArr(p.planificacion).filter(t => !mover.has(t.id));
+  n.planificacion = movidas.map(t => Object.assign({}, t));
+  let cortadas = 0;
+  n.planificacion.forEach(t => { const antes = exArr(t.predecesores).length; t.predecesores = exArr(t.predecesores).filter(x => mover.has(x)); cortadas += antes - t.predecesores.length; });
+  p.planificacion.forEach(t => { const antes = exArr(t.predecesores).length; t.predecesores = exArr(t.predecesores).filter(x => !mover.has(x)); cortadas += antes - t.predecesores.length; });
+  let movC = 0; idsC.forEach(id => { if (moverCotizacion(pid, id, n.id)) movC++; });
+  registrarHistorial({ proyecto: p.codigo, accion: "Modificar", detalle: "Proyecto separado: se creó " + n.codigo + " con " + movidas.length + " tareas y " + movC + " cotizaciones. Programa: " + programa, usuario: DB.usuario + " · " + DB.role, criticidad: "Media" });
+  guardarEstado("Proyecto separado: " + n.codigo);
+  closeModal(); DB.proyectoActivo = n.id; renderAll();
+  toast("Creado " + n.codigo + ": " + movidas.length + " tareas y " + movC + " cotizaciones movidas" + (cortadas ? " (" + cortadas + " dependencias entre ambos proyectos se quitaron)" : "") + ". Respaldo descargado.", "ok");
+}
 function crearProyecto(datos) {
   if (!esAdministrador() && DB.role !== "Jefe de Proyecto" && DB.role !== "Gerencia") {
     toast(`Tu rol (${DB.role}) no puede crear proyectos.`, "danger");
@@ -12731,7 +12800,7 @@ function crearProyecto(datos) {
 
   const nuevo = {
     id, codigo: datos.codigo || "SIN-CODIGO", nombre: datos.nombre || "Proyecto sin nombre",
-    cliente: datos.cliente || "—", clienteFinal: datos.clienteFinal || "", pm: datos.pm || DB.usuario, tipo,
+    cliente: datos.cliente || "—", clienteFinal: datos.clienteFinal || "", programa: datos.programa || "", pm: datos.pm || DB.usuario, tipo,
     prioridad: datos.prioridad || "Media", criticidad: datos.criticidad || "Media",
     fechaKickoff: datos.fechaKickoff || hoyISO(), estadoProyecto: "En Definición",
     presupuestoTotal: Number(datos.presupuesto) || 0,
@@ -12753,7 +12822,7 @@ function editarProyecto(pid, datos) {
   }
   const p = proy(pid);
   Object.assign(p, {
-    codigo: datos.codigo, nombre: datos.nombre, cliente: datos.cliente, clienteFinal: datos.clienteFinal, pm: datos.pm,
+    codigo: datos.codigo, nombre: datos.nombre, cliente: datos.cliente, clienteFinal: datos.clienteFinal, programa: datos.programa || "", pm: datos.pm,
     prioridad: datos.prioridad, criticidad: datos.criticidad, fechaKickoff: datos.fechaKickoff,
     presupuestoTotal: Number(datos.presupuesto) || p.presupuestoTotal,
     estadoProyecto: datos.estadoProyecto || p.estadoProyecto,
